@@ -3,7 +3,7 @@ import { ArrowRight, Camera, CheckCircle2, Globe, MapPin, Navigation, Phone, Plu
 import { Link, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { db } from '../db'
-import { addDays, dateLong, jobStatus, mapsUrl, money, relTime, today, weekday } from '../format'
+import { addDays, address, dateLong, dots, jobStatus, mapsUrl, money, relTime, today, weekday } from '../format'
 import { docGross, effectiveStatus, useCustomerMap } from '../hooks'
 import { isOffice, useMe, useUserMap } from '../session'
 import { Avatar, AvatarStack, Button, Card, Chip, Empty, PhotoImg, SectionTitle } from '../ui'
@@ -28,15 +28,16 @@ export default function Dashboard() {
       db.jobs.toArray(),
       db.docs.toArray(),
       db.visits.where('date').between(t, addDays(t, 1), true, true).toArray(),
-      db.activities.orderBy('createdAt').reverse().limit(12).toArray(),
+      db.activities.orderBy('createdAt').reverse().toArray(),
       db.tasks.toArray(),
     ])
     return { jobs, docs, visits, acts, tasks }
   }, [t])
 
   if (!data) return null
-  const { jobs, docs, visits, acts, tasks } = data
+  const { jobs, docs, visits, tasks } = data
   const jobMap = Object.fromEntries(jobs.map((j) => [j.id, j]))
+  const acts = data.acts.filter((a) => office || jobMap[a.jobId ?? '']?.assignees.includes(me.id)).slice(0, 12)
 
   const mine = (uids: string[]) => office || uids.includes(me.id)
   const todayVisits = visits.filter((v) => v.date === t && mine(v.userIds))
@@ -71,7 +72,7 @@ export default function Dashboard() {
       {office && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi label="Neue Anfragen" value={String(inquiries.length)} sub={inquiries.length ? `zuletzt ${relTime(inquiries[0].createdAt)}` : 'alles bearbeitet'} accent={inquiries.length > 0} to="/app/auftraege?status=anfrage" />
-          <Kpi label="Laufende Baustellen" value={String(running.length)} sub={`${todayVisits.length} Einsätze heute`} to="/app/auftraege?status=in_arbeit" />
+          <Kpi label="Laufende Baustellen" value={String(running.length)} sub={`${todayVisits.length} ${todayVisits.length === 1 ? 'Einsatz' : 'Einsätze'} heute`} to="/app/auftraege?status=in_arbeit" />
           {me.canSeePrices && (
             <>
               <Kpi label="Offene Angebote" value={money(openOffers.reduce((s, d) => s + docGross(d), 0))} sub={`${openOffers.length} beim Kunden`} to="/app/auftraege?status=angebot" />
@@ -108,7 +109,7 @@ export default function Dashboard() {
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <Link to={`/app/auftraege/${j.id}`} className="font-semibold hover:underline">{j.title}</Link>
-                              <p className="mt-0.5 text-sm text-stone-500">{c?.name} · {j.street}, {j.city}</p>
+                              <p className="mt-0.5 text-sm text-stone-500">{dots(c?.name, address(j))}</p>
                             </div>
                             <AvatarStack users={v.userIds.map((id) => users[id])} />
                           </div>
@@ -120,9 +121,11 @@ export default function Dashboard() {
                             </p>
                           )}
                           <div className="mt-3 flex flex-wrap gap-2">
-                            <a href={mapsUrl(j.street, j.zip, j.city)} target="_blank" rel="noreferrer">
-                              <Button size="sm" icon={<Navigation size={14} />}>Route</Button>
-                            </a>
+                            {address(j) && (
+                              <a href={mapsUrl(j)} target="_blank" rel="noreferrer">
+                                <Button size="sm" icon={<Navigation size={14} />}>Route</Button>
+                              </a>
+                            )}
                             {c?.phone && (
                               <a href={`tel:${c.phone.replace(/\s/g, '')}`}>
                                 <Button size="sm" icon={<Phone size={14} />}>Kunde</Button>
@@ -151,7 +154,7 @@ export default function Dashboard() {
                       <MapPin size={16} className="shrink-0 text-stone-400" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[14px] font-medium">{j.title}</div>
-                        <div className="truncate text-[13px] text-stone-500">{v.note ?? `${j.street}, ${j.city}`}</div>
+                        <div className="truncate text-[13px] text-stone-500">{v.note ?? address(j)}</div>
                       </div>
                       <AvatarStack users={v.userIds.map((id) => users[id])} size={24} />
                     </Link>
@@ -174,7 +177,7 @@ export default function Dashboard() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[14px] font-medium">{j.title}</div>
                       <div className="truncate text-[13px] text-stone-500">
-                        {customers[j.customerId]?.name} · {j.city} · {j.source === 'website' ? 'über Website' : 'Telefon'}
+                        {dots(customers[j.customerId]?.name, j.city, j.source === 'website' ? 'über Website' : 'Telefon')}
                       </div>
                     </div>
                     <span className="shrink-0 text-xs text-stone-400">{relTime(j.createdAt)}</span>

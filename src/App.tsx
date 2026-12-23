@@ -4,7 +4,10 @@ import Site from './site/Site'
 import Legal from './site/Legal'
 import { ScrollToTop } from './site/hooks'
 
-const CrmApp = lazy(() => import('./crm/CrmApp'))
+const loadCrm = () => import('./crm/CrmApp')
+const CrmApp = lazy(loadCrm)
+// Gleich mitladen, damit Auftragsbuch und Kontaktformular auch im Funkloch aufgehen
+window.addEventListener('load', loadCrm)
 
 export default function App() {
   return (

@@ -109,7 +109,10 @@ export function relTime(ts: number) {
 export const bytes = (n?: number) =>
   !n ? '' : n > 1e6 ? `${(n / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB` : `${Math.round(n / 1000)} KB`
 
-export const mapsUrl = (street: string, zip: string, city: string) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${street}, ${zip} ${city}`)}`
+type Address = { street: string; zip: string; city: string }
+/** „Straße, PLZ Ort“, ohne Lücken, wenn etwas fehlt (im Kontaktformular ist die Adresse freiwillig) */
+export const address = (a: Address) => [a.street, `${a.zip} ${a.city}`.trim()].filter(Boolean).join(', ')
+export const dots = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ')
+export const mapsUrl = (a: Address) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address(a))}`
 
 export const img = (name: string, small = false) => `${import.meta.env.BASE_URL}img/${name}${small ? '-sm' : ''}.webp`

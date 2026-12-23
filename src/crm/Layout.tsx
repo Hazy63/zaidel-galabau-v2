@@ -80,7 +80,8 @@ export default function Layout() {
           <Mark className="size-7 text-moss-600" dot="#a64b2a" />
           <span className="font-display text-[17px] font-semibold text-moss-900">Zaidel</span>
         </div>
-        <button onClick={logout} className="flex items-center gap-2 rounded-full py-1 pr-1 pl-3 text-[13px] text-stone-600 ring-1 ring-stone-200">
+        <button onClick={logout} aria-label={`${me.name} abmelden`} className="flex h-11 items-center gap-2 rounded-full pr-1.5 pl-3 text-[13px] text-stone-600 ring-1 ring-stone-200">
+          <LogOut size={15} />
           {me.name.split(' ')[0]}
           <Avatar user={me} size={28} />
         </button>

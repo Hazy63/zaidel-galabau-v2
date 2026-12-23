@@ -1,0 +1,205 @@
+// Die Vorführung aus der Projektnotiz, samt falscher Bedienung, Funkloch und Wochenende.
+// Aufruf (vorher `npx vite preview`): node tools/check-vorfuehrung.mjs [baseUrl]
+import puppeteer from 'puppeteer-core'
+
+const base = process.argv[2] ?? 'http://localhost:4173/'
+const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--lang=de-DE'] })
+const errs = []
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const ok = (cond, msg) => {
+  console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`)
+  if (!cond) process.exitCode = 1
+}
+const HANDY = { width: 390, height: 844, isMobile: true, hasTouch: true }
+const PC = { width: 1440, height: 900 }
+
+async function start(vp = HANDY, tag, ctx) {
+  ctx ??= await b.createBrowserContext()
+  const p = await ctx.newPage()
+  await p.setViewport(vp)
+  p.on('pageerror', (e) => errs.push(e.message))
+  p.on('dialog', (d) => d.accept())
+  if (tag)
+    await p.evaluateOnNewDocument((t) => {
+      const D = Date
+      const diff = t - D.now()
+      window.Date = class extends D {
+        constructor(...a) { a.length ? super(...a) : super(D.now() + diff) }
+        static now() { return D.now() + diff }
+      }
+    }, Date.parse(tag))
+  const s = {
+    p,
+    ctx,
+    text: () => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').trim()),
+    klick: (sel, t) => p.evaluate((sel, t) => { const e = [...document.querySelectorAll(sel)].find((e) => (e.textContent.trim() || e.getAttribute('aria-label') || '').includes(t)); if (!e) throw new Error(`nicht gefunden: ${sel} „${t}“`); e.click() }, sel, t).then(() => wait(600)),
+    go: (hash) => p.goto(base + hash, { waitUntil: 'networkidle0' }).then(() => p.reload({ waitUntil: 'networkidle0' })).then(() => wait(300)),
+    als: async (user, hash = '#/app') => {
+      await p.goto(base + '#/app', { waitUntil: 'networkidle0' })
+      await p.evaluate((u) => localStorage.setItem('zaidel-session', u), user)
+      await s.go(hash)
+    },
+    anfrage: async () => {
+      await p.type('#kontakt input[placeholder^="Ihr Name"]', 'Max Test')
+      await p.type('#kontakt input[placeholder="Telefon"]', '0171 1234567')
+      await p.type('#kontakt textarea', 'Terrasse ca. 25 m²')
+      await p.click('#kontakt input[type=checkbox]')
+      await s.klick('#kontakt button', 'Anfrage senden')
+      await wait(900)
+    },
+    anmelden: async (name, pin) => {
+      await s.klick('button', name)
+      for (const k of pin) await p.keyboard.press(k)
+      await wait(900)
+    },
+  }
+  return s
+}
+
+// 1) Schritt 2 bis 5: Anfrage nur mit Pflichtfeldern, Angebot, abmelden, als Paul weiter
+{
+  const s = await start()
+  await s.p.goto(base, { waitUntil: 'networkidle0' })
+  const verdeckt = await s.p.evaluate(async () => {
+    document.documentElement.style.scrollBehavior = 'auto'
+    const namen = []
+    for (const f of document.querySelectorAll('#kontakt form :is(input:not([type=file]), textarea, button)')) {
+      f.scrollIntoView({ block: 'end' })
+      await new Promise((r) => setTimeout(r, 400))
+      const r = f.getBoundingClientRect()
+      const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      if (oben !== f && !f.contains(oben)) namen.push(f.placeholder || f.textContent || f.type)
+    }
+    return namen
+  })
+  ok(!verdeckt.length, `Kein Formularfeld liegt unter „Jetzt anrufen“ (${verdeckt.join(', ') || 'keins'})`)
+  await s.anfrage()
+  await s.klick('a', 'Im Auftragsbuch ansehen')
+  await s.anmelden('Büro Zaidel', '1234')
+  const auftrag = await s.text()
+  ok(auftrag.includes('Max Test') && !/· ,|, –|· –/.test(auftrag), `Auftrag ohne Adresse zeigt keine Lücken (${auftrag.match(/Max Test.{0,14}/)?.[0]})`)
+  ok(!(await s.p.$('iframe')), 'Ohne Adresse keine Weltkarte')
+  await s.klick('button', 'Dokumente')
+  await s.klick('button', 'Angebot erstellen')
+  await s.klick('button', 'Aus Leistungskatalog')
+  await s.klick('[role=dialog] button', 'Natursteinpflaster Granit')
+  const zeile = await s.p.evaluate(() => [...document.querySelectorAll('[role=dialog] button')].find((e) => e.textContent.includes('Natursteinpflaster Granit')).textContent)
+  ok(zeile.includes('1×'), `Tipp im Leistungskatalog ist zu sehen („${zeile}“)`)
+  await s.klick('[role=dialog] button', 'Schließen')
+  await s.klick('button', 'Vorschau')
+  const blatt = await s.p.$eval('.print-sheet', (e) => e.innerText)
+  ok(!/· ,|, –|· –|\n–/.test(blatt), 'Angebot ohne Adresse zeigt keine Striche und Lücken')
+  await (await s.p.$('select')).select('angenommen')
+  await wait(500)
+  await s.klick('a', 'Zurück')
+  await s.klick('button', 'Verlauf')
+  ok((await s.text()).includes('Anfrage → Beauftragt'), 'Verlauf nennt den echten vorherigen Status')
+  await s.klick('header button', 'Büro')
+  await s.anmelden('Paul M.', '2222')
+  const paul = await s.text()
+  ok(paul.includes('Deine Baustelle heute') || paul.includes('DEINE BAUSTELLE HEUTE'), `Nach dem Personenwechsel startet Paul bei „Heute“ (${s.p.url().split('#')[1]})`)
+  await s.go('#/app')
+  const feed = await s.p.evaluate(() => [...document.querySelectorAll('ol li')].map((e) => e.innerText.replace(/\s+/g, ' ')))
+  ok(feed.length > 0 && feed.every((z) => /Hofeinfahrt|Grünpflege/.test(z)), `Paul sieht nur Neues von seinen Baustellen (${feed.find((z) => !/Hofeinfahrt|Grünpflege/.test(z)) ?? 'ja'})`)
+  await s.ctx.close()
+}
+
+// 2) Zweimal tippen
+{
+  const s = await start()
+  await s.als('u-paul', '#/app/auftraege/j1?tab=notizen')
+  await s.p.type('textarea', 'Doppelt getippt')
+  await s.p.evaluate(() => { const k = document.querySelector('button[aria-label=Senden]'); k.click(); setTimeout(() => k.click()) })
+  await wait(700)
+  const n = ((await s.text()).match(/Doppelt getippt/g) ?? []).length
+  ok(n === 1, `Notiz zweimal getippt, einmal gespeichert (${n})`)
+  await s.go('#/app/auftraege/j1')
+  await s.p.type('input[placeholder="Neue Aufgabe …"]', 'Doppelte Aufgabe')
+  await s.p.evaluate(() => { const k = document.querySelector('input[placeholder="Neue Aufgabe …"] + button'); k.click(); setTimeout(() => k.click()) })
+  await wait(700)
+  const a = ((await s.text()).match(/Doppelte Aufgabe/g) ?? []).length
+  ok(a === 1, `Aufgabe zweimal getippt, einmal angelegt (${a})`)
+  await s.ctx.close()
+}
+
+// 3) Funkloch, nachdem die Seite einmal offen war
+{
+  const s = await start()
+  await s.p.goto(base, { waitUntil: 'networkidle0' })
+  await s.p.setOfflineMode(true)
+  await s.anfrage()
+  ok((await s.text()).includes('Danke, Max'), 'Ohne Netz: Anfrage geht durch')
+  await s.klick('a', 'Team-Login')
+  const offen = (await s.text()).includes('Wer bist du?')
+  ok(offen, 'Ohne Netz: Auftragsbuch geht auf')
+  if (offen) {
+    await s.anmelden('Paul M.', '2222')
+    await s.klick('a', 'Hofeinfahrt')
+    ok((await s.text()).includes('Mainstraße 14') && !(await s.p.$('iframe')), 'Ohne Netz: Auftrag offen, kein kaputtes Kartenfeld')
+  }
+  await s.ctx.close()
+}
+
+// 4) Jeder Tag taugt für die Vorführung, niemand steht auf zwei Baustellen
+for (const tag of ['2027-01-04', '2027-01-06', '2027-01-08', '2027-01-09', '2027-01-10', '2027-01-14']) {
+  const s = await start(PC, `${tag}T10:00:00`)
+  await s.als('u-paul')
+  const heute = !(await s.text()).includes('Heute keine Einsätze')
+  const plan = await s.p.evaluate((tag) => new Promise((res) => {
+    const o = indexedDB.open('zaidel-auftragsbuch')
+    o.onsuccess = () => {
+      const r = o.result.transaction('visits').objectStore('visits').getAll()
+      r.onsuccess = () => {
+        o.result.close()
+        const je = {}
+        for (const v of r.result) if (!/\d+:\d\d/.test(v.note ?? '')) for (const u of v.userIds) (je[`${u} ${v.date}`] ??= new Set()).add(v.jobId)
+        res({
+          doppelt: Object.keys(je).filter((k) => je[k].size > 1),
+          frei: [...new Set(r.result.map((v) => v.date))].filter((d) => d !== tag && ([0, 6].includes(new Date(d + 'T12:00').getDay()) || /-(01-0[16]|12-2[56])$/.test(d))),
+        })
+      }
+    }
+  }), tag)
+  ok(heute && !plan.doppelt.length && !plan.frei.length, `${tag}: Paul hat heute eine Baustelle (${heute}), doppelt verplant: ${plan.doppelt.length}, an freien Tagen: ${plan.frei.join(', ') || 'nichts'}`)
+  await s.ctx.close()
+}
+
+// 5) Beispiele vom 5.1., Vorführung am 14.1. auf demselben Gerät
+{
+  let s = await start(HANDY, '2027-01-05T10:00:00')
+  await s.p.goto(base + '#/app', { waitUntil: 'networkidle0' })
+  ok(!(await s.text()).includes('auf heute setzen'), 'Frische Beispiele: kein Hinweis')
+  await s.p.close()
+  s = await start(HANDY, '2027-01-14T10:00:00', s.ctx)
+  await s.p.goto(base + '#/app', { waitUntil: 'networkidle0' })
+  await wait(300)
+  const da = (await s.text()).includes('05.01.2027')
+  if (da) await s.klick('button', 'auf heute setzen')
+  await wait(900)
+  await s.p.evaluate(() => localStorage.setItem('zaidel-session', 'u-paul'))
+  await s.go('#/app')
+  ok(da && !(await s.text()).includes('Heute keine Einsätze'), 'Alte Beispiele: Anmeldung weist darauf hin, ein Tipp setzt sie auf heute')
+  await s.ctx.close()
+}
+
+// 6) Laptop: Reiter und Einsatzplan, Wortlaut
+{
+  const s = await start(PC)
+  await s.als('u-buero', '#/app/auftraege/j1')
+  const reiter = await s.p.evaluate(async () => {
+    scrollTo(0, 400)
+    await new Promise((r) => setTimeout(r, 300))
+    const e = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Verlauf').closest('.sticky, .lg\\:static')
+    return { oben: Math.round(e.getBoundingClientRect().bottom), farbe: getComputedStyle(e).backgroundColor }
+  })
+  ok(reiter.oben <= 0 || !/, 0\)$/.test(reiter.farbe), `Reiter liegen beim Scrollen nicht durchsichtig über dem Text (${JSON.stringify(reiter)})`)
+  await s.go('#/app/plan')
+  const spalten = await s.p.evaluate(() => [...document.querySelectorAll('.grid')].filter((g) => g.children.length === 7 && g.offsetParent).map((g) => [...g.children].map((c) => Math.round(c.getBoundingClientRect().left)).join()))
+  ok(spalten.length > 3 && new Set(spalten).size === 1, `Einsatzplan: alle Zeilen stehen unter ihrem Tag (${new Set(spalten).size} verschiedene Raster)`)
+  await s.go('#/app/kunden/c7')
+  ok(!(await s.text()).includes('seit vor'), 'Kunde: kein „Kunde seit vor 4 Tagen“')
+  await s.ctx.close()
+}
+
+await b.close()
+ok(errs.length === 0, `keine JS-Fehler ${errs.join(' | ')}`)

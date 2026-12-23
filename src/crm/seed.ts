@@ -23,6 +23,12 @@ const li = (title: string, qty: number, unit: string, price: number, detail?: st
   price,
 })
 
+export async function resetDemo() {
+  if (!confirm('Alle Demo-Daten zurücksetzen? Eigene Eingaben auf diesem Gerät gehen verloren.')) return
+  await ensureSeed(true)
+  location.reload()
+}
+
 export async function ensureSeed(force = false) {
   const v = (await db.meta.get('seed'))?.value
   if (!force && v === SEED_VERSION) return
@@ -32,6 +38,11 @@ export async function ensureSeed(force = false) {
     const t = today()
     /** Laufende Nummer mit dem Jahr, in das das Beispiel fällt (Tage zurück) */
     const nr = (prefix: 'A' | 'AN' | 'RE', n: number, ago: number) => `${prefix}-${addDays(t, -ago).slice(0, 4)}-${String(n).padStart(3, '0')}`
+    // Arbeitstage rund um heute. Heute zählt immer, damit auch eine Vorführung am Samstag Einsätze zeigt.
+    // shortcut: nur feste Feiertage in Bayern, bewegliche ergänzen, falls die Demo um Ostern gezeigt wird
+    const free = (d: string) => [0, 6].includes(new Date(d + 'T12:00').getDay()) || /-(01-0[16]|05-01|08-15|10-03|11-01|12-2[56])$/.test(d)
+    const workdays = Array.from({ length: 41 }, (_, i) => addDays(t, i - 20)).filter((d) => d === t || !free(d))
+    const at = (n: number) => workdays[workdays.indexOf(t) + n]
 
     const customers: Customer[] = [
       { id: 'c1', kind: 'privat', name: 'Familie Becker', street: 'Mainstraße 14', zip: '63897', city: 'Miltenberg', phone: '09371 40 21 88', email: 'becker.familie@web.de', createdAt: now - 40 * D },
@@ -65,16 +76,16 @@ export async function ensureSeed(force = false) {
     }
 
     const jobs: Job[] = [
-      J({ id: 'j1', number: nr('A', 31, 34), title: 'Hofeinfahrt & Garagenvorplatz pflastern', customerId: 'c1', status: 'in_arbeit', services: ['Pflasterarbeiten', 'Entwässerung', 'Treppenbau'], startDate: addDays(t, -3), endDate: addDays(t, 4), assignees: ['u-andrej', 'u-paul', 'u-tim'], estimate: 18640, cover: 'pflaster-einfahrt-garage', description: 'Alte Asphaltfläche (ca. 95 m²) aufnehmen, Unterbau neu, Betonsteinpflaster grau-anthrazit im Läuferverband. Entwässerungsrinne vor der Garage, zwei Blockstufen zum Hauseingang.', createdAt: now - 34 * D, updatedAt: now - 2 * H }),
-      J({ id: 'j2', number: nr('A', 29, 50), title: 'Hangabfangung mit Buntsandstein-Blöcken', customerId: 'c2', status: 'in_arbeit', services: ['Natursteinmauer', 'Erdarbeiten', 'Rollrasen'], startDate: addDays(t, -8), endDate: addDays(t, 2), assignees: ['u-dz', 'u-andrej'], estimate: 24300, cover: 'sandstein-setzen-bagger', description: 'Böschung ca. 22 m lang, Höhe bis 1,40 m. Buntsandstein-Findlinge aus dem Steinbruch Mainbullau, trocken gesetzt, dahinter Drainage. Anschließend Rasenfläche neu.', createdAt: now - 50 * D, updatedAt: now - 5 * H }),
-      J({ id: 'j3', number: nr('A', 33, 18), title: 'Granit-Blockstufen am Hauseingang', customerId: 'c3', status: 'beauftragt', services: ['Treppenbau', 'Pflasterarbeiten'], startDate: addDays(t, 6), endDate: addDays(t, 8), assignees: ['u-andrej', 'u-tim'], estimate: 6980, cover: 'granit-treppe-einfahrt', description: 'Bestehende Betontreppe (5 Stufen) abbrechen, neue Blockstufen Granit grau geflammt 150 × 35 × 15 cm auf Betonfundament. Podest mit Granitplatten.', createdAt: now - 18 * D, updatedAt: now - 1 * D }),
+      J({ id: 'j1', number: nr('A', 31, 34), title: 'Hofeinfahrt & Garagenvorplatz pflastern', customerId: 'c1', status: 'in_arbeit', services: ['Pflasterarbeiten', 'Entwässerung', 'Treppenbau'], startDate: at(-3), endDate: at(4), assignees: ['u-andrej', 'u-paul', 'u-tim'], estimate: 18640, cover: 'pflaster-einfahrt-garage', description: 'Alte Asphaltfläche (ca. 95 m²) aufnehmen, Unterbau neu, Betonsteinpflaster grau-anthrazit im Läuferverband. Entwässerungsrinne vor der Garage, zwei Blockstufen zum Hauseingang.', createdAt: now - 34 * D, updatedAt: now - 2 * H }),
+      J({ id: 'j2', number: nr('A', 29, 50), title: 'Hangabfangung mit Buntsandstein-Blöcken', customerId: 'c2', status: 'in_arbeit', services: ['Natursteinmauer', 'Erdarbeiten', 'Rollrasen'], startDate: at(-8), endDate: at(2), assignees: ['u-dz', 'u-andrej'], estimate: 24300, cover: 'sandstein-setzen-bagger', description: 'Böschung ca. 22 m lang, Höhe bis 1,40 m. Buntsandstein-Findlinge aus dem Steinbruch Mainbullau, trocken gesetzt, dahinter Drainage. Anschließend Rasenfläche neu.', createdAt: now - 50 * D, updatedAt: now - 5 * H }),
+      J({ id: 'j3', number: nr('A', 33, 18), title: 'Granit-Blockstufen am Hauseingang', customerId: 'c3', status: 'beauftragt', services: ['Treppenbau', 'Pflasterarbeiten'], startDate: at(6), endDate: at(8), assignees: ['u-andrej', 'u-tim'], estimate: 6980, cover: 'granit-treppe-einfahrt', description: 'Bestehende Betontreppe (5 Stufen) abbrechen, neue Blockstufen Granit grau geflammt 150 × 35 × 15 cm auf Betonfundament. Podest mit Granitplatten.', createdAt: now - 18 * D, updatedAt: now - 1 * D }),
       J({ id: 'j4', number: nr('A', 24, 85), title: 'Neuanlage Reihenhausgarten', customerId: 'c4', status: 'abgeschlossen', services: ['Rollrasen', 'Sichtschutz & Zaun', 'Terrasse', 'Bepflanzung'], startDate: addDays(t, -42), endDate: addDays(t, -33), assignees: ['u-andrej', 'u-paul'], estimate: 14250, cover: 'nachher-garten-zaun', description: 'Garten nach Neubau komplett angelegt: Planum, Rollrasen, Doppelstabmattenzaun mit Sichtschutzstreifen anthrazit, Terrasse aus Betonplatten, Kiesbeete mit Gräsern.', createdAt: now - 85 * D, updatedAt: now - 30 * D }),
       J({ id: 'j5', number: nr('A', 34, 11), title: 'Terrasse Feinsteinzeug 40 m²', customerId: 'c5', status: 'angebot', services: ['Terrasse', 'Entwässerung'], assignees: [], estimate: 11870, cover: 'terrasse-platten', description: 'Terrasse am Wohnzimmer, Feinsteinzeug 60 × 60 cm auf Stelzlagern bzw. Drainmörtel. Kunde wünscht Muster in Grau und Beige.', createdAt: now - 11 * D, updatedAt: now - 3 * D }),
       J({ id: 'j6', number: nr('A', 35, 8), title: 'Sichtschutzzaun Grundstücksgrenze', customerId: 'c6', status: 'angebot', services: ['Sichtschutz & Zaun'], assignees: [], estimate: 4820, cover: 'sichtschutz-anthrazit', description: '24 lfm Doppelstabmatte 1,63 m mit Sichtschutzstreifen anthrazit, Pfosten einbetoniert, ein Gartentor 1-flügelig.', createdAt: now - 8 * D, updatedAt: now - 6 * D }),
-      J({ id: 'j7', number: nr('A', 36, 4), title: 'Carport Holz mit Abstellraum', customerId: 'c7', status: 'besichtigung', services: ['Carport', 'Pflasterarbeiten'], startDate: addDays(t, 1), assignees: ['u-dz'], cover: 'carport-holz', description: 'Doppelcarport Leimholz, ca. 6 × 6 m, mit Geräteraum hinten. Stellfläche mit Rasengitter oder Pflaster – vor Ort klären.', source: 'empfehlung', createdAt: now - 4 * D, updatedAt: now - 4 * D }),
+      J({ id: 'j7', number: nr('A', 36, 4), title: 'Carport Holz mit Abstellraum', customerId: 'c7', status: 'besichtigung', services: ['Carport', 'Pflasterarbeiten'], startDate: at(1), assignees: ['u-dz'], cover: 'carport-holz', description: 'Doppelcarport Leimholz, ca. 6 × 6 m, mit Geräteraum hinten. Stellfläche mit Rasengitter oder Pflaster – vor Ort klären.', source: 'empfehlung', createdAt: now - 4 * D, updatedAt: now - 4 * D }),
       J({ id: 'j8', number: nr('A', 37, 0), title: 'Vorgarten pflegeleicht umgestalten', customerId: 'c8', status: 'anfrage', services: ['Bepflanzung', 'Pflasterarbeiten'], assignees: [], source: 'website', description: 'Anfrage über die Website:\n„Wir möchten unseren Vorgarten (ca. 30 m²) pflegeleichter gestalten, gerne mit ein paar Natursteinen und Stauden. Kein Schottergarten. Wann hätten Sie Zeit für einen Termin?“', createdAt: now - 5 * H, updatedAt: now - 5 * H }),
       J({ id: 'j9', number: nr('A', 38, 1), title: 'Kundenparkplätze mit Rasengitter', customerId: 'c9', status: 'anfrage', services: ['Pflasterarbeiten', 'Erdarbeiten'], assignees: [], description: 'Telefonat mit Hr. Ruppert: 8 Stellplätze neben der Werkstatt, Fläche ca. 140 m², versickerungsfähig wegen Auflage der Gemeinde.', createdAt: now - 1 * D, updatedAt: now - 1 * D }),
-      J({ id: 'j10', number: nr('A', 12, 120), title: 'Grünpflege Wohnanlage Am Engelberg', customerId: 'c10', status: 'beauftragt', services: ['Gartenpflege'], startDate: addDays(t, 3), endDate: addDays(t, 3), assignees: ['u-paul', 'u-tim'], estimate: 1450, cover: 'thuja-hecke', source: 'stammkunde', description: 'Herbstschnitt Hecken (ca. 80 lfm Thuja/Liguster), Laub entfernen, Beete winterfest. Grüngut wird mitgenommen.', createdAt: now - 120 * D, updatedAt: now - 2 * D }),
+      J({ id: 'j10', number: nr('A', 12, 120), title: 'Grünpflege Wohnanlage Am Engelberg', customerId: 'c10', status: 'beauftragt', services: ['Gartenpflege'], startDate: at(3), endDate: at(3), assignees: ['u-paul', 'u-tim'], estimate: 1450, cover: 'thuja-hecke', source: 'stammkunde', description: 'Hecken schneiden (ca. 80 lfm Thuja/Liguster), Laub entfernen, Beete säubern. Grüngut wird mitgenommen.', createdAt: now - 120 * D, updatedAt: now - 2 * D }),
       J({ id: 'j11', number: nr('A', 19, 68), title: 'Natursteinverblender Wohnzimmerwand', customerId: 'c11', status: 'abgeschlossen', services: ['Verblender'], startDate: addDays(t, -61), endDate: addDays(t, -58), assignees: ['u-dz', 'u-andrej'], estimate: 3960, cover: 'verblender-naturstein', description: 'Wand 4,2 × 2,6 m mit Quarzit-Verblendern (Wildverband) belegen, Steckdosen ausgeschnitten.', source: 'empfehlung', createdAt: now - 68 * D, updatedAt: now - 50 * D }),
       J({ id: 'j12', number: nr('A', 22, 58), title: 'Gartenweg aus Polygonalplatten', customerId: 'c12', status: 'abgeschlossen', services: ['Pflasterarbeiten'], startDate: addDays(t, -36), endDate: addDays(t, -34), assignees: ['u-andrej', 'u-paul'], estimate: 3420, cover: 'polygonalplatten', description: 'Weg vom Haus zum Gartenhaus, ca. 18 m², Polygonalplatten Quarzit hell in Splitt-Trass-Mörtel.', createdAt: now - 58 * D, updatedAt: now - 20 * D }),
     ]
@@ -93,7 +104,7 @@ export async function ensureSeed(force = false) {
       P('j1', 'vorher', 'beet-randstein-strasse', 'Zustand vor Beginn, Asphalt gerissen', 'u-dz', 30 * D),
       P('j1', 'waehrend', 'erdarbeiten-schubkarre', 'Aushub 35 cm, Boden abgefahren', 'u-andrej', 3 * D),
       P('j1', 'waehrend', 'treppe-bau-mitarbeiter', 'Blockstufen gesetzt', 'u-paul', 1 * D),
-      P('j1', 'waehrend', 'pflaster-einfahrt-garage', 'Erste Bahn Pflaster vor der Garage', 'u-andrej', 3 * H),
+      P('j1', 'waehrend', 'pflaster-einfahrt-garage', 'Erste Bahn Pflaster vor der Garage', 'u-paul', 3 * H),
       P('j2', 'vorher', 'mauer-hang-pflanzen', 'Böschung vorher, rutscht bei Regen nach', 'u-dz', 48 * D),
       P('j2', 'waehrend', 'sandstein-setzen-bagger', 'Untere Lage gesetzt', 'u-andrej', 6 * D),
       P('j2', 'waehrend', 'sandstein-treppe-garten', 'Treppe in der Mauer integriert', 'u-dz', 2 * D),
@@ -209,7 +220,7 @@ export async function ensureSeed(force = false) {
       N('j3', 'u-buero', 'Kundin ist 80 und schlecht zu Fuß – bitte während der Bauzeit Behelfstreppe oder Rampe stellen.', 10 * D, true),
       N('j4', 'u-dz', 'Kunde hat 5-Sterne-Bewertung bei Google versprochen. Nach 4 Wochen nochmal wegen Rasen nachschauen.', 31 * D),
       N('j5', 'u-dz', 'Kunde vergleicht noch mit einem zweiten Angebot. Nächste Woche nachfassen.', 2 * D),
-      N('j7', 'u-buero', 'Termin mit Hr. Wolf morgen 16:30 vor Ort. Baugenehmigung fürs Carport klärt er selbst mit der Gemeinde.', 3 * D),
+      N('j7', 'u-buero', 'Termin mit Hr. Wolf steht, 16:30 Uhr vor Ort. Baugenehmigung fürs Carport klärt er selbst mit der Gemeinde.', 3 * D),
       N('j8', 'u-buero', 'Kam über das Kontaktformular der Website. Rückruf heute noch.', 4 * H),
       N('j10', 'u-paul', 'Hecke Nordseite letzte Mal stark zurückgeschnitten, diesmal nur Formschnitt.', 80 * D),
       N('j12', 'u-buero', 'Rechnung seit 19 Tagen fällig. Freundliche Zahlungserinnerung rausschicken?', 1 * D),
@@ -237,28 +248,27 @@ export async function ensureSeed(force = false) {
     ]
 
     const visits: Visit[] = []
-    let vi = 0
-    const addVisits = (jobId: string, from: string, to: string, userIds: string[]) => {
-      for (let d = from; d <= to; d = addDays(d, 1)) {
-        const wd = new Date(d + 'T12:00:00').getDay()
-        if (wd === 0) continue
-        if (wd === 6) continue
-        visits.push({ id: `v${++vi}`, jobId, date: d, userIds })
-      }
+    const plan = (jobId: string, from: number, to: number, userIds: string[], note?: string) => {
+      for (let n = from; n <= to; n++) visits.push({ id: `v${visits.length + 1}`, jobId, date: at(n), userIds, note })
     }
-    addVisits('j1', addDays(t, -3), addDays(t, 4), ['u-andrej', 'u-paul', 'u-tim'])
-    addVisits('j2', addDays(t, -8), addDays(t, 2), ['u-dz', 'u-andrej'])
-    addVisits('j3', addDays(t, 6), addDays(t, 8), ['u-andrej', 'u-tim'])
-    visits.push({ id: `v${++vi}`, jobId: 'j7', date: addDays(t, 1), userIds: ['u-dz'], note: 'Besichtigung 16:30' })
-    visits.push({ id: `v${++vi}`, jobId: 'j10', date: addDays(t, 3), userIds: ['u-paul', 'u-tim'] })
-    visits.push({ id: `v${++vi}`, jobId: 'j8', date: addDays(t, 2), userIds: ['u-dz'], note: 'Beratung vor Ort 10:00 (vorgeschlagen)' })
+    // Niemand steht am selben Tag auf zwei Baustellen, nur Dimitri fährt dazwischen zu Terminen
+    plan('j1', -3, -1, ['u-andrej', 'u-paul', 'u-tim'])
+    plan('j1', 0, 2, ['u-paul', 'u-tim'])
+    plan('j1', 4, 4, ['u-paul', 'u-tim'])
+    plan('j2', -8, -4, ['u-dz', 'u-andrej'])
+    plan('j2', -3, -1, ['u-dz'])
+    plan('j2', 0, 2, ['u-dz', 'u-andrej'])
+    plan('j3', 6, 8, ['u-andrej', 'u-tim'])
+    plan('j7', 1, 1, ['u-dz'], 'Besichtigung 16:30')
+    plan('j10', 3, 3, ['u-paul', 'u-tim'])
+    plan('j8', 2, 2, ['u-dz'], 'Beratung vor Ort 10:00 (vorgeschlagen)')
 
     const A = (userId: string, text: string, ago: number, jobId?: string): Activity => ({ id: Math.random().toString(36).slice(2, 10), userId, text, jobId, createdAt: now - ago })
     const activities: Activity[] = [
       A('u-buero', 'Neue Anfrage über die Website', 5 * H, 'j8'),
       A('u-andrej', '1 Foto hochgeladen', 5 * H, 'j2'),
       A('u-paul', 'Notiz geschrieben', 4 * H, 'j1'),
-      A('u-andrej', '1 Foto hochgeladen', 3 * H, 'j1'),
+      A('u-paul', '1 Foto hochgeladen', 3 * H, 'j1'),
       A('u-paul', 'Aufgabe erledigt: Tragschicht einbauen und verdichten', 26 * H, 'j1'),
       A('u-buero', `Abschlagsrechnung ${nr('RE', 52, 2)} erstellt`, 2 * D, 'j1'),
       A('u-dz', `Angebot ${nr('AN', 46, 3)} versendet`, 3 * D, 'j5'),
@@ -276,6 +286,7 @@ export async function ensureSeed(force = false) {
     await db.activities.bulkAdd(activities)
     await db.meta.bulkPut([
       { key: 'seed', value: SEED_VERSION },
+      { key: 'seed-day', value: t },
       { key: 'seq-A-' + new Date().getFullYear(), value: 38 },
       { key: 'seq-AN-' + new Date().getFullYear(), value: 47 },
       { key: 'seq-RE-' + new Date().getFullYear(), value: 52 },

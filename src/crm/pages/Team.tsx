@@ -3,7 +3,7 @@ import { Plus, RotateCcw, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { db, log, uid, type Role } from '../db'
 import { ROLE_LABEL } from '../format'
-import { ensureSeed } from '../seed'
+import { resetDemo } from '../seed'
 import { useMe, useUsers } from '../session'
 import { Avatar, Button, Card, Field, Input, Modal, Select, SectionTitle } from '../ui'
 
@@ -98,7 +98,7 @@ export default function Team() {
         <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
           <ShieldCheck size={22} className="shrink-0 text-moss-600" />
           <p className="flex-1 text-[14px] text-stone-600">Diese Vorführversion speichert alles nur in diesem Browser. Die echte Version läuft auf einem Server in Deutschland – dann sieht jeder im Team sofort dasselbe, auf Handy und PC.</p>
-          <Button icon={<RotateCcw size={15} />} onClick={async () => { if (confirm('Alle Demo-Daten zurücksetzen?')) { await ensureSeed(true); location.reload() } }}>Demo zurücksetzen</Button>
+          <Button icon={<RotateCcw size={15} />} onClick={resetDemo}>Demo zurücksetzen</Button>
         </Card>
       </section>
 

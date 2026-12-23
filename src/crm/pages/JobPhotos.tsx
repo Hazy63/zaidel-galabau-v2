@@ -44,8 +44,8 @@ export default function JobPhotos({ job }: { job: Job }) {
             <Segmented value={phase} onChange={setPhase} options={PHASES.map((p) => ({ id: p.id, label: p.label }))} />
           </div>
           <div className="flex gap-2">
-            <Button variant="primary" size="lg" icon={<Camera size={18} />} onClick={() => cam.current?.click()} className="flex-1 sm:flex-none">Foto aufnehmen</Button>
-            <Button size="lg" icon={<ImagePlus size={18} />} onClick={() => gal.current?.click()} className="flex-1 sm:flex-none">Aus Galerie</Button>
+            <Button variant="primary" size="lg" icon={<Camera size={18} />} onClick={() => cam.current?.click()} className="flex-1 px-3! whitespace-nowrap sm:flex-none">Foto aufnehmen</Button>
+            <Button size="lg" icon={<ImagePlus size={18} />} onClick={() => gal.current?.click()} className="flex-1 px-3! whitespace-nowrap sm:flex-none">Aus Galerie</Button>
           </div>
         </div>
         <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (upload(e.target.files), (e.target.value = ''))} />

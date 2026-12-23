@@ -3,8 +3,10 @@ import { ArrowLeft, Delete, Lock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Wordmark } from '../Logo'
-import type { User } from './db'
-import { img, ROLE_LABEL } from './format'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, type User } from './db'
+import { dateLong, img, ROLE_LABEL, today } from './format'
+import { resetDemo } from './seed'
 import { useSession, useUsers } from './session'
 import { Avatar } from './ui'
 
@@ -14,6 +16,7 @@ export default function Login() {
   const [sel, setSel] = useState<User | null>(null)
   const [pin, setPin] = useState('')
   const [err, setErr] = useState(false)
+  const seedDay = useLiveQuery(async () => (await db.meta.get('seed-day'))?.value as string | undefined)
 
   useEffect(() => {
     if (!sel || pin.length < 4) return
@@ -58,7 +61,7 @@ export default function Login() {
           <span className="lg:hidden">
             <Wordmark />
           </span>
-          <Link to="/" className="ml-auto inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-800">
+          <Link to="/" className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-sm text-stone-500 hover:text-stone-800">
             <ArrowLeft size={15} /> Zur Website
           </Link>
         </div>
@@ -87,6 +90,11 @@ export default function Login() {
               <p className="mt-6 rounded-lg bg-clay-100/70 px-3 py-2.5 text-[13px] leading-relaxed text-clay-700">
                 <strong>Demo-Zugang:</strong> PIN für Inhaber &amp; Büro <span className="font-mono">1234</span>, Mitarbeiter <span className="font-mono">1111</span> / <span className="font-mono">2222</span> / <span className="font-mono">3333</span>.
               </p>
+              {seedDay && seedDay !== today() && (
+                <button onClick={resetDemo} className="mt-2 min-h-11 w-full rounded-lg px-3 text-left text-[13px] text-clay-700 underline underline-offset-2">
+                  Beispiele vom {dateLong(seedDay)} auf heute setzen
+                </button>
+              )}
             </>
           ) : (
             <div className="text-center">

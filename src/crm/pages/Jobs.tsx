@@ -4,7 +4,7 @@ import { Camera, Columns3, FileText, Globe, List, MessageSquare, Plus, Search } 
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { db, log, type Job, type JobStatus } from '../db'
-import { dateShort, JOB_STATUS, jobStatus, money0 as money } from '../format'
+import { dateShort, dots, JOB_STATUS, jobStatus, money0 as money } from '../format'
 import { useCustomerMap } from '../hooks'
 import { isOffice, useMe, useUserMap } from '../session'
 import { AvatarStack, Button, Card, Chip, Empty, Input, PhotoImg, Segmented } from '../ui'
@@ -151,8 +151,7 @@ export default function Jobs() {
                     {j.source === 'website' && <Globe size={13} className="shrink-0 text-sky-600" />}
                   </div>
                   <div className="mt-0.5 truncate text-[13px] text-stone-500">
-                    {customers[j.customerId]?.name} · {j.city}
-                    {j.startDate && <> · ab {dateShort(j.startDate)}</>}
+                    {dots(customers[j.customerId]?.name, j.city, j.startDate && `ab ${dateShort(j.startDate)}`)}
                   </div>
                   <div className="mt-1.5 flex items-center gap-2 sm:hidden">
                     <Chip className={st.chip} dot={st.dot}>{st.label}</Chip>
@@ -201,7 +200,7 @@ function BoardCard({ job, customer, users, counts, showPrice }: { job: Job; cust
         <div className="mt-0.5 text-[14px] leading-snug font-medium">{job.title}</div>
         <div className="mt-1 flex items-center gap-1 text-[12.5px] text-stone-500">
           {job.source === 'website' && <Globe size={12} className="text-sky-600" />}
-          {customer} · {job.city}
+          {dots(customer, job.city)}
         </div>
         <div className="mt-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5 text-[11.5px] text-stone-400">

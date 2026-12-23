@@ -34,7 +34,7 @@ export default function ContactForm({ prefill }: { prefill?: Prefill }) {
     const [{ db, log, nextNumber, uid }, { ensureSeed }, { shrinkImage }] = await Promise.all([import('../crm/db'), import('../crm/seed'), import('../crm/ui')])
     await ensureSeed()
     const customerId = uid()
-    await db.customers.add({ id: customerId, kind: 'privat', name: f.name.trim(), street: f.street, zip: f.zip, city: f.city || '–', phone: f.phone, email: f.email, createdAt: Date.now() })
+    await db.customers.add({ id: customerId, kind: 'privat', name: f.name.trim(), street: f.street, zip: f.zip, city: f.city, phone: f.phone, email: f.email, createdAt: Date.now() })
     const id = uid()
     const title = topics.length ? `${topics.join(', ')}` : 'Anfrage über die Website'
     await db.jobs.add({
@@ -45,7 +45,7 @@ export default function ContactForm({ prefill }: { prefill?: Prefill }) {
       status: 'anfrage',
       street: f.street,
       zip: f.zip,
-      city: f.city || '–',
+      city: f.city,
       description: `Anfrage über die Website:\n„${f.message.trim()}“`,
       services: [],
       assignees: [],

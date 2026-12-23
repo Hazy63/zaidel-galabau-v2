@@ -23,10 +23,10 @@ export default function JobNotes({ job }: { job: Job }) {
   async function send() {
     const t = text.trim()
     if (!t) return
+    setText('')
     await db.notes.add({ id: uid(), jobId: job.id, userId: me.id, text: t, createdAt: Date.now() })
     await log(me.id, 'Notiz geschrieben', job.id)
     await touchJob(job.id)
-    setText('')
     ta.current?.focus()
   }
 

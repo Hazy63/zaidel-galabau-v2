@@ -31,6 +31,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     localStorage.removeItem(KEY)
     setUid(null)
+    location.hash = '/app' // sonst landet die nächste Person im Auftrag der vorigen
   }
 
   return (

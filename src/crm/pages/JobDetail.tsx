@@ -4,7 +4,7 @@ import { ArrowLeft, CalendarPlus, Check, ChevronDown, Mail, MapPin, Navigation, 
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { db, log, touchJob, uid, type Job, type JobStatus } from '../db'
-import { addDays, dateLong, JOB_STATUS, jobStatus, mapsUrl, money0, relTime, SERVICES, today, weekday } from '../format'
+import { addDays, address, dateLong, JOB_STATUS, jobStatus, mapsUrl, money0, relTime, SERVICES, today, weekday } from '../format'
 import { isOffice, useMe, useUserMap, useUsers } from '../session'
 import { Avatar, AvatarStack, Button, Card, Chip, Field, Input, Modal, NumInput, PhotoImg, SectionTitle, Textarea } from '../ui'
 import JobPhotos from './JobPhotos'
@@ -89,14 +89,15 @@ export default function JobDetail() {
             {customer && (
               <Link to={`/app/kunden/${customer.id}`} className="font-medium text-stone-800 hover:underline">{customer.name}</Link>
             )}
-            <span className="text-stone-400"> · </span>
-            {job.street}, {job.zip} {job.city}
+            {address(job) && <><span className="text-stone-400"> · </span>{address(job)}</>}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
-          <a href={mapsUrl(job.street, job.zip, job.city)} target="_blank" rel="noreferrer">
-            <Button icon={<Navigation size={15} />}>Route</Button>
-          </a>
+          {address(job) && (
+            <a href={mapsUrl(job)} target="_blank" rel="noreferrer">
+              <Button icon={<Navigation size={15} />}>Route</Button>
+            </a>
+          )}
           {customer?.phone && (
             <a href={`tel:${customer.phone.replace(/\s/g, '')}`}>
               <Button icon={<Phone size={15} />}>Anrufen</Button>
@@ -110,7 +111,7 @@ export default function JobDetail() {
         </div>
       </div>
 
-      <div className="sticky top-14 z-20 -mx-4 mt-6 border-b border-stone-200 bg-stone-50/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:top-0 lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+      <div className="sticky top-14 z-20 -mx-4 mt-6 border-b border-stone-200 bg-stone-50/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
         <div className="-mb-px flex gap-1 overflow-x-auto">
           {TABS.map((t) => {
             const n = counts?.[t.id as keyof typeof counts]
@@ -171,8 +172,8 @@ function Overview({ job }: { job: Job }) {
   }
   async function addTask() {
     if (!newTask.trim()) return
-    await db.tasks.add({ id: uid(), jobId: job.id, text: newTask.trim(), done: false, createdAt: Date.now() })
     setNewTask('')
+    await db.tasks.add({ id: uid(), jobId: job.id, text: newTask.trim(), done: false, createdAt: Date.now() })
   }
 
   const doneCount = tasks.filter((t) => t.done).length
@@ -268,7 +269,7 @@ function Overview({ job }: { job: Job }) {
 
         {photos.length > 0 && (
           <div>
-            <SectionTitle action={<Link to="?tab=fotos" className="text-[13px] font-medium text-moss-700 hover:underline">Alle {photos.length} Fotos</Link>}>Neueste Fotos</SectionTitle>
+            <SectionTitle action={<Link to="?tab=fotos" className="text-[13px] font-medium text-moss-700 hover:underline">{photos.length === 1 ? 'Ansehen' : `Alle ${photos.length} Fotos`}</Link>}>Neueste Fotos</SectionTitle>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {photos.slice(0, 4).map((p, i) => (
                 <Link key={p.id} to="?tab=fotos" className={clsx('overflow-hidden rounded-lg', i === 3 && 'hidden sm:block')}>
@@ -327,23 +328,23 @@ function Overview({ job }: { job: Job }) {
               </li>
             ))}
           </ul>
-          {past.length > 0 && <p className="mt-3 text-[12.5px] text-stone-400">{past.length} Einsatztage bereits erledigt</p>}
+          {past.length > 0 && <p className="mt-3 text-[12.5px] text-stone-400">{past.length} Einsatztag{past.length === 1 ? '' : 'e'} bereits erledigt</p>}
         </Card>
 
         <Card className="p-5">
           <h2 className="mb-3 font-semibold">Baustelle</h2>
           <div className="flex items-start gap-2.5 text-[14px]">
             <MapPin size={16} className="mt-0.5 shrink-0 text-stone-400" />
-            <div>{job.street}<br />{job.zip} {job.city}</div>
+            <div>{address(job) || 'Noch keine Adresse'}</div>
           </div>
-          <a href={mapsUrl(job.street, job.zip, job.city)} target="_blank" rel="noreferrer" className="mt-3 block overflow-hidden rounded-lg ring-1 ring-stone-200">
+          {address(job) && navigator.onLine && <a href={mapsUrl(job)} target="_blank" rel="noreferrer" className="mt-3 block overflow-hidden rounded-lg ring-1 ring-stone-200">
             <iframe
               title="Karte"
               className="pointer-events-none h-40 w-full grayscale-[30%]"
               loading="lazy"
-              src={`https://maps.google.com/maps?q=${encodeURIComponent(`${job.street}, ${job.zip} ${job.city}`)}&z=15&output=embed`}
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(address(job))}&z=15&output=embed`}
             />
-          </a>
+          </a>}
         </Card>
       </div>
 

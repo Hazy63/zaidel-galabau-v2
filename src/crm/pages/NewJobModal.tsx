@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db, log, nextNumber, uid, type Job, type JobStatus } from '../db'
-import { JOB_STATUS, SERVICES } from '../format'
+import { dots, JOB_STATUS, SERVICES } from '../format'
 import { useMe, useUsers } from '../session'
 import { Avatar, Button, Field, Input, Modal, Select, Textarea } from '../ui'
 
@@ -86,7 +86,7 @@ export default function NewJobModal({ open, onClose, customerId }: { open: boole
             <Select value={cid} onChange={(e) => setCid(e.target.value)}>
               <option value="">Kunde wählen …</option>
               {customers.map((k) => (
-                <option key={k.id} value={k.id}>{k.name} – {k.city}</option>
+                <option key={k.id} value={k.id}>{dots(k.name, k.city)}</option>
               ))}
             </Select>
           ) : (

@@ -3,7 +3,7 @@ import { ArrowLeft, Mail, MapPin, Phone, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { db } from '../db'
-import { jobStatus, mapsUrl, money, relTime } from '../format'
+import { address, jobStatus, mapsUrl, money, relTime } from '../format'
 import { docGross } from '../hooks'
 import { isOffice, useMe } from '../session'
 import { Button, Card, Chip, PhotoImg, SectionTitle, Textarea } from '../ui'
@@ -29,7 +29,7 @@ export default function CustomerDetail() {
         <div>
           <h1 className="text-[26px] font-semibold tracking-tight">{c.name}</h1>
           {c.company && <p className="text-stone-600">{c.company}</p>}
-          <p className="mt-0.5 text-sm text-stone-500">Kunde seit {relTime(c.createdAt)}</p>
+          <p className="mt-0.5 text-sm text-stone-500">Angelegt {relTime(c.createdAt)}</p>
         </div>
         {isOffice(me) && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setOpen(true)}>Auftrag für Kunde</Button>}
       </div>
@@ -37,9 +37,11 @@ export default function CustomerDetail() {
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.6fr]">
         <div className="space-y-6">
           <Card className="divide-y divide-stone-100">
-            <a href={mapsUrl(c.street, c.zip, c.city)} target="_blank" rel="noreferrer" className="flex items-start gap-3 px-4 py-3 hover:bg-stone-50">
-              <MapPin size={17} className="mt-0.5 text-stone-400" /><span className="text-[14px]">{c.street}<br />{c.zip} {c.city}</span>
-            </a>
+            {address(c) && (
+              <a href={mapsUrl(c)} target="_blank" rel="noreferrer" className="flex items-start gap-3 px-4 py-3 hover:bg-stone-50">
+                <MapPin size={17} className="mt-0.5 text-stone-400" /><span className="text-[14px]">{address(c)}</span>
+              </a>
+            )}
             {c.phone && <a href={`tel:${c.phone.replace(/\s/g, '')}`} className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50"><Phone size={17} className="text-stone-400" /><span className="text-[14px]">{c.phone}</span></a>}
             {c.email && <a href={`mailto:${c.email}`} className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50"><Mail size={17} className="text-stone-400" /><span className="truncate text-[14px]">{c.email}</span></a>}
           </Card>

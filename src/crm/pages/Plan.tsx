@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db, type Job } from '../db'
-import { addDays, dateShort, today, weekday } from '../format'
+import { addDays, address, dateShort, today, weekday } from '../format'
 import { isOffice, useMe, useUsers } from '../session'
 import { Avatar, AvatarStack, Button, Card } from '../ui'
 import { useUserMap } from '../session'
@@ -59,7 +59,7 @@ export default function Plan() {
 
       {/* Desktop: Raster Person × Tag */}
       <Card className="mt-6 hidden overflow-hidden md:block">
-        <div className="grid grid-cols-[180px_repeat(6,1fr)] border-b border-stone-200 bg-stone-50 text-[12.5px]">
+        <div className="grid grid-cols-[180px_repeat(6,minmax(0,1fr))] border-b border-stone-200 bg-stone-50 text-[12.5px]">
           <div className="px-4 py-2.5 font-medium text-stone-500">Team</div>
           {days.map((d) => (
             <div key={d} className={clsx('border-l border-stone-200 px-3 py-2.5', d === t && 'bg-moss-100/60')}>
@@ -68,7 +68,7 @@ export default function Plan() {
           ))}
         </div>
         {rows.map((u) => (
-          <div key={u.id} className="grid grid-cols-[180px_repeat(6,1fr)] border-b border-stone-100 last:border-0">
+          <div key={u.id} className="grid grid-cols-[180px_repeat(6,minmax(0,1fr))] border-b border-stone-100 last:border-0">
             <div className="flex items-center gap-2.5 px-4 py-3">
               <Avatar user={u} size={28} />
               <div className="min-w-0 leading-tight">
@@ -119,7 +119,7 @@ export default function Plan() {
                         <span className={clsx('h-9 w-1 shrink-0 rounded-full ring-1', jobColor[j.id])} />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[14px] font-medium">{j.title}</div>
-                          <div className="truncate text-[12.5px] text-stone-500">{v.note ?? `${j.street}, ${j.city}`}</div>
+                          <div className="truncate text-[12.5px] text-stone-500">{v.note ?? address(j)}</div>
                         </div>
                         <AvatarStack users={v.userIds.map((id) => userMap[id])} size={22} />
                       </Link>

@@ -3,6 +3,7 @@ import { Building2, Plus, Search, User as UserIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { db, log, uid } from '../db'
+import { address } from '../format'
 import { isOffice, useMe } from '../session'
 import { Button, Card, Field, Input, Modal, Select } from '../ui'
 
@@ -49,7 +50,7 @@ export default function Customers() {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[14.5px] font-medium">{x.name}</div>
-                <div className="truncate text-[13px] text-stone-500">{x.street}, {x.zip} {x.city}</div>
+                <div className="truncate text-[13px] text-stone-500">{address(x)}</div>
               </div>
               <div className="hidden text-right text-[13px] text-stone-500 sm:block">{x.phone}</div>
               <div className="w-24 text-right text-[12.5px] text-stone-500">

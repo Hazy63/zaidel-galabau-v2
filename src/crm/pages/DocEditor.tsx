@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Mark } from '../../Logo'
 import { CATALOG } from '../catalog'
 import { db, log, touchJob, uid, type Customer, type Doc, type DocStatus, type Job, type LineItem } from '../db'
-import { addDays, amount, dateLong, DOC_STATUS, lineTotal, money, num, totals, UNITS } from '../format'
+import { addDays, address, amount, dateLong, DOC_STATUS, dots, jobStatus, lineTotal, money, num, totals, UNITS } from '../format'
 import { effectiveStatus } from '../hooks'
 import { isOffice, useMe } from '../session'
 import { Button, Chip, Field, Input, Modal, NumInput, Select, Textarea } from '../ui'
@@ -73,7 +73,7 @@ export default function DocEditor() {
     await log(me.id, `${kindLabel} ${draft!.number}: ${DOC_STATUS[s].label}`, job!.id)
     if (s === 'angenommen' && job && ['anfrage', 'besichtigung', 'angebot'].includes(job.status)) {
       await db.jobs.update(job.id, { status: 'beauftragt', estimate: totals(draft!.items).net })
-      await log(me.id, 'Status geändert: Angebot raus → Beauftragt', job.id)
+      await log(me.id, `Status geändert: ${jobStatus(job.status).label} → Beauftragt`, job.id)
     }
     if (s === 'versendet' && draft!.kind === 'angebot' && job && ['anfrage', 'besichtigung'].includes(job.status)) {
       await db.jobs.update(job.id, { status: 'angebot' })
@@ -124,7 +124,7 @@ export default function DocEditor() {
             </div>
           )}
           {me.canSeePrices && <Button size="sm" icon={<Printer size={15} />} onClick={() => (setMode('view'), setTimeout(() => window.print(), 50))}>PDF / Drucken</Button>}
-          {office && mailto && <a href={mailto}><Button size="sm" icon={<Mail size={15} />}>Senden</Button></a>}
+          {office && mailto && <a href={mailto}><Button size="sm" icon={<Mail size={15} />}>E-Mail</Button></a>}
           {office && draft.kind === 'angebot' && <Button size="sm" variant="clay" icon={<Receipt size={15} />} onClick={toInvoice}>In Rechnung umwandeln</Button>}
           {office && !locked && <Button size="sm" variant="danger" icon={<Trash2 size={15} />} onClick={remove} aria-label="Löschen" />}
         </div>
@@ -188,7 +188,7 @@ export default function DocEditor() {
         </FitA4>
       )}
 
-      <CatalogModal open={catalog} onClose={() => setCatalog(false)} onPick={(c) => set({ items: [...draft.items!.filter((x) => x.title || x.price), { id: uid(), title: c.title, detail: c.detail, qty: 1, unit: c.unit, price: c.price }] })} />
+      <CatalogModal open={catalog} items={draft.items!} onClose={() => setCatalog(false)} onPick={(c) => set({ items: [...draft.items!.filter((x) => x.title || x.price), { id: uid(), title: c.title, detail: c.detail, qty: 1, unit: c.unit, price: c.price }] })} />
     </div>
   )
 }
@@ -261,7 +261,7 @@ function Sheet({ doc, job, customer, showPrice }: { doc: Doc; job: Job; customer
       </div>
 
       <h1 className="mt-[9mm] text-[14pt] font-semibold">{doc.title || kind}</h1>
-      <p className="mt-0.5 text-stone-600">Bauvorhaben: {job.title} · {job.street}, {job.city}</p>
+      <p className="mt-0.5 text-stone-600">Bauvorhaben: {dots(job.title, address(job))}</p>
       {doc.intro && <p className="mt-4 whitespace-pre-line">{doc.intro}</p>}
 
       <table className="mt-5 w-full border-collapse text-[9.5pt]">
@@ -308,28 +308,31 @@ function Sheet({ doc, job, customer, showPrice }: { doc: Doc; job: Job; customer
   )
 }
 
-function CatalogModal({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (c: (typeof CATALOG)[number]) => void }) {
+function CatalogModal({ open, items, onClose, onPick }: { open: boolean; items: LineItem[]; onClose: () => void; onPick: (c: (typeof CATALOG)[number]) => void }) {
   const [q, setQ] = useState('')
   const groups = useMemo(() => {
     const s = q.toLowerCase()
     const f = CATALOG.filter((c) => !s || c.title.toLowerCase().includes(s) || c.group.toLowerCase().includes(s))
-    return [...new Set(f.map((c) => c.group))].map((g) => ({ g, items: f.filter((c) => c.group === g) }))
+    return [...new Set(f.map((c) => c.group))].map((g) => ({ g, entries: f.filter((c) => c.group === g) }))
   }, [q])
   return (
     <Modal open={open} onClose={onClose} title="Leistungskatalog" wide>
       <Input autoFocus placeholder="Suchen …" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="mt-4 space-y-5">
-        {groups.map(({ g, items }) => (
+        {groups.map(({ g, entries }) => (
           <div key={g}>
             <div className="mb-1.5 text-[12px] font-semibold tracking-wider text-stone-500 uppercase">{g}</div>
             <div className="divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
-              {items.map((c) => (
-                <button key={c.title} onClick={() => onPick(c)} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-moss-100/50 active:bg-moss-100">
-                  <span className="flex-1 text-[14px]">{c.title}</span>
-                  <span className="tabular text-[13px] text-stone-500">{money(c.price)} / {c.unit}</span>
-                  <Plus size={15} className="text-moss-600" />
-                </button>
-              ))}
+              {entries.map((c) => {
+                const n = items.filter((i) => i.title === c.title).length
+                return (
+                  <button key={c.title} onClick={() => onPick(c)} className={clsx('flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left active:bg-moss-200', n ? 'bg-moss-100' : 'hover:bg-moss-100/50')}>
+                    <span className="flex-1 text-[14px]">{c.title}</span>
+                    <span className="tabular text-[13px] text-stone-600">{money(c.price)} / {c.unit}</span>
+                    <span className="grid w-6 justify-items-end text-[13px] font-semibold text-moss-700">{n ? `${n}×` : <Plus size={15} />}</span>
+                  </button>
+                )
+              })}
             </div>
           </div>
         ))}

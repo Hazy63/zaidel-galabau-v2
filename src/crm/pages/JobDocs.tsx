@@ -141,7 +141,7 @@ function DocGroup({ title, icon, docs, showPrice, jobId }: { title: string; icon
                 <div className="text-[12.5px] text-stone-500">
                   {dateLong(d.date)}
                   {d.kind === 'rechnung' && d.dueDate && <> · fällig {dateLong(d.dueDate)}</>}
-                  {' · '}{d.items?.length ?? 0} Positionen
+                  {' · '}{d.items?.length ?? 0} Position{d.items?.length === 1 ? '' : 'en'}
                 </div>
               </div>
               {s && <Chip className={DOC_STATUS[s].chip}>{DOC_STATUS[s].label}</Chip>}
