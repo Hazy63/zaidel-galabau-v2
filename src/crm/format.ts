@@ -1,7 +1,5 @@
 import type { DocStatus, JobStatus, LineItem, PhotoPhase, Role } from './db'
 
-export const VAT = 0.19
-
 export const JOB_STATUS: { id: JobStatus; label: string; dot: string; chip: string }[] = [
   { id: 'anfrage', label: 'Anfrage', dot: 'bg-sky-500', chip: 'bg-sky-50 text-sky-800 ring-sky-200' },
   { id: 'besichtigung', label: 'Besichtigung', dot: 'bg-violet-500', chip: 'bg-violet-50 text-violet-800 ring-violet-200' },
@@ -58,12 +56,27 @@ export const money0 = (n: number) => eur0.format(n)
 export const moneyShort = (n: number) =>
   n >= 10000 ? `${(n / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} T€` : eur.format(n)
 
-export const num = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 2 })
+export const num = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 3 })
+export const amount = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/** Liest Zahlen so, wie sie im Büro getippt werden: „1.234,50“, „0.5“, „-50“. Leer = undefined, unlesbar = NaN */
+export function parseNum(s: string) {
+  const t = s.replace(/[\s€]/g, '').replace(/[−–]/, '-')
+  if (!t) return undefined
+  const german = t.includes(',') || /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)
+  return Number(german ? t.replace(/\./g, '').replace(',', '.') : t)
+}
+
+// In ganzen Cent gerechnet, damit die gedruckten Zeilen genau die gedruckte Summe ergeben
+const round = (n: number) => Math.sign(n) * Math.round(Math.abs(n))
+const cents = (i: LineItem) => round((round(i.qty * 1000) * round(i.price * 100)) / 1000)
+
+export const lineTotal = (i: LineItem) => cents(i) / 100
 
 export function totals(items: LineItem[] = []) {
-  const net = items.reduce((s, i) => s + i.qty * i.price, 0)
-  const vat = Math.round(net * VAT * 100) / 100
-  return { net, vat, gross: net + vat }
+  const net = items.reduce((s, i) => s + cents(i), 0)
+  const vat = round((net * 19) / 100)
+  return { net: net / 100, vat: vat / 100, gross: (net + vat) / 100 }
 }
 
 export const toISO = (d: Date) => {

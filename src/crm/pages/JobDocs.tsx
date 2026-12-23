@@ -3,26 +3,40 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { FilePlus2, FileText, FileUp, Paperclip, Receipt, Trash2 } from 'lucide-react'
 import { useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { db, log, nextNumber, touchJob, uid, type Doc, type Job } from '../db'
-import { addDays, bytes, dateLong, DOC_STATUS, money, today } from '../format'
+import { db, log, nextNumber, touchJob, uid, type Doc, type Job, type LineItem } from '../db'
+import { addDays, bytes, dateLong, DOC_STATUS, money, today, totals } from '../format'
 import { docGross, effectiveStatus } from '../hooks'
 import { isOffice, useMe, useUserMap } from '../session'
 import { Avatar, Button, Card, Chip, SectionTitle } from '../ui'
 
-export async function createDoc(job: Job, kind: 'angebot' | 'rechnung', userId: string, from?: Doc) {
+/** Was aus diesem Angebot schon berechnet ist (Abschläge), als Abzug für die nächste Rechnung */
+async function alreadyInvoiced(offer: Doc): Promise<LineItem[]> {
+  const sent = await db.docs.where('jobId').equals(offer.jobId).filter((d) => d.kind === 'rechnung' && d.fromDocId === offer.id && d.status !== 'entwurf').sortBy('createdAt')
+  return sent.map((d) => {
+    const t = totals(d.items)
+    return { id: uid(), title: `abzüglich ${d.title} ${d.number} vom ${dateLong(d.date)}`, detail: `${money(t.net)} zzgl. ${money(t.vat)} MwSt.`, qty: 1, unit: 'psch', price: -t.net }
+  })
+}
+
+let pending: Promise<Doc> | undefined
+/** Ein Doppeltipp legt nur einen Beleg an */
+export const createDoc = (...args: Parameters<typeof create>) => (pending ??= create(...args).finally(() => (pending = undefined)))
+
+async function create(job: Job, kind: 'angebot' | 'rechnung', userId: string, from?: Doc) {
   const number = await nextNumber(kind === 'angebot' ? 'AN' : 'RE')
+  const deductions = kind === 'rechnung' && from ? await alreadyInvoiced(from) : []
   const d: Doc = {
     id: uid(),
     jobId: job.id,
     kind,
     number,
-    title: kind === 'angebot' ? `Angebot ${job.title}` : 'Rechnung',
+    title: kind === 'angebot' ? `Angebot ${job.title}` : deductions.length ? 'Schlussrechnung' : 'Rechnung',
     status: 'entwurf',
     date: today(),
     dueDate: kind === 'rechnung' ? addDays(today(), 14) : undefined,
     intro: kind === 'angebot' ? 'Sehr geehrte Damen und Herren,\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen folgende Leistungen an:' : 'Für die ausgeführten Arbeiten erlauben wir uns, wie folgt abzurechnen:',
-    outro: kind === 'angebot' ? 'Das Angebot ist 30 Tage gültig. Ausführung nach Absprache. Wir freuen uns auf Ihren Auftrag.' : 'Bitte überweisen Sie den Betrag innerhalb von 14 Tagen ohne Abzug. Vielen Dank für Ihr Vertrauen.',
-    items: from?.items?.map((i) => ({ ...i, id: uid() })) ?? [{ id: uid(), title: '', qty: 1, unit: 'm²', price: 0 }],
+    outro: kind === 'angebot' ? 'Das Angebot ist 30 Tage gültig. Ausführung nach Absprache. Wir freuen uns auf Ihren Auftrag.' : 'Bitte überweisen Sie den Betrag ohne Abzug bis zum Fälligkeitstag. Vielen Dank für Ihr Vertrauen.',
+    items: [...(from?.items?.map((i) => ({ ...i, id: uid() })) ?? [{ id: uid(), title: '', qty: 1, unit: 'm²', price: 0 }]), ...deductions],
     userId,
     createdAt: Date.now(),
     fromDocId: from?.id,

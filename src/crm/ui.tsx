@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { X } from 'lucide-react'
 import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import type { User } from './db'
-import { img } from './format'
+import { amount, img, num, parseNum } from './format'
 
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'clay'
 
@@ -133,6 +133,25 @@ const inputCls =
   'w-full rounded-lg border-0 bg-white px-3 py-2.5 text-[15px] text-stone-900 shadow-card ring-1 ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-moss-500 focus:outline-none sm:text-sm'
 
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={clsx(inputCls, p.className)} />
+/** Zahlenfeld für deutsche Eingaben. type="number" macht aus „1.234,50“ 234,50 und aus „-50“ 50. */
+export function NumInput({ value, onChange, money, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value?: number; onChange: (n?: number) => void; money?: boolean }) {
+  const [text, setText] = useState<string>() // nur während der Eingabe
+  const shown = value === undefined ? '' : money ? amount(value) : num(value)
+  return (
+    <Input
+      {...p}
+      inputMode="decimal"
+      value={text ?? shown}
+      onFocus={(e) => (setText(value ? shown : ''), e.target.select())}
+      onBlur={() => setText(undefined)}
+      onChange={(e) => {
+        setText(e.target.value)
+        const n = parseNum(e.target.value)
+        if (!Number.isNaN(n)) onChange(n && Number(n.toFixed(money ? 2 : 3)))
+      }}
+    />
+  )
+}
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={clsx(inputCls, 'leading-relaxed', p.className)} />
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={clsx(inputCls, 'pr-8', p.className)} />
 

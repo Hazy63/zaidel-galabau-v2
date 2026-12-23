@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 
 const base = process.argv[2] ?? 'http://localhost:4173/'
 mkdirSync('shots', { recursive: true })
-const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true })
+const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true })
 const p = await b.newPage()
 await p.setViewport({ width: 1280, height: 900 })
 const errs = []

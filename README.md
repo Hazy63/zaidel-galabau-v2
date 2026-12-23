@@ -15,6 +15,10 @@ Daten liegen in der Demo nur im Browser (IndexedDB). Produktiv: Backend mit Logi
     npm run dev                                   # http://localhost:5173
     npm run build && npx vite preview             # http://localhost:4173
     node tools/e2e.mjs http://localhost:4173/     # Ablauf-Test (13 Prüfungen)
+    node tools/test-rechnen.mjs                   # Rundung, MwSt., Zahleneingabe (ohne Browser)
+    node tools/check-dokumente.mjs http://localhost:4173/   # Angebot, Rechnung, Abschlag, Ausdruck
     node tools/shots.mjs http://localhost:4173/   # Screenshots nach shots/
+
+Liegt Chrome woanders: `CHROME=<Pfad zur chrome.exe>` davorsetzen.
 
 Stack: Vite, React 19, TypeScript, Tailwind CSS 4, Dexie (IndexedDB), lucide-react. Schriften lokal (Fraunces, Figtree), kein Google-Fonts-Abruf.

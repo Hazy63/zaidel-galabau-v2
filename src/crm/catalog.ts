@@ -4,6 +4,7 @@ export const CATALOG: { group: string; title: string; unit: string; price: numbe
   { group: 'Allgemein', title: 'Minibagger 3,5 t inkl. Fahrer', unit: 'Std', price: 85 },
   { group: 'Allgemein', title: 'Facharbeiterstunde', unit: 'Std', price: 58 },
   { group: 'Allgemein', title: 'Entsorgung Grüngut', unit: 'm³', price: 42 },
+  { group: 'Allgemein', title: 'Nachlass', unit: 'psch', price: -100 },
   { group: 'Erdarbeiten', title: 'Bodenaushub, laden und abfahren', unit: 'm³', price: 38 },
   { group: 'Erdarbeiten', title: 'Schottertragschicht 0/32, verdichtet', unit: 'm²', price: 22 },
   { group: 'Erdarbeiten', title: 'Feinplanum und Bodenverbesserung', unit: 'm²', price: 6.5 },

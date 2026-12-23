@@ -6,7 +6,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { db, log, touchJob, uid, type Job, type JobStatus } from '../db'
 import { addDays, dateLong, JOB_STATUS, jobStatus, mapsUrl, money0, relTime, SERVICES, today, weekday } from '../format'
 import { isOffice, useMe, useUserMap, useUsers } from '../session'
-import { Avatar, AvatarStack, Button, Card, Chip, Field, Input, Modal, PhotoImg, SectionTitle, Textarea } from '../ui'
+import { Avatar, AvatarStack, Button, Card, Chip, Field, Input, Modal, NumInput, PhotoImg, SectionTitle, Textarea } from '../ui'
 import JobPhotos from './JobPhotos'
 import JobDocs from './JobDocs'
 import JobNotes from './JobNotes'
@@ -361,7 +361,7 @@ function Overview({ job }: { job: Job }) {
           <Field label="Ort" className="sm:col-span-4"><Input value={draft.city} onChange={(e) => setDraft({ ...draft, city: e.target.value })} /></Field>
           <Field label="Beginn" className="sm:col-span-2"><Input type="date" value={draft.startDate ?? ''} onChange={(e) => setDraft({ ...draft, startDate: e.target.value || undefined })} /></Field>
           <Field label="Ende" className="sm:col-span-2"><Input type="date" value={draft.endDate ?? ''} onChange={(e) => setDraft({ ...draft, endDate: e.target.value || undefined })} /></Field>
-          <Field label="Wert netto (€)" className="sm:col-span-2"><Input type="number" value={draft.estimate ?? ''} onChange={(e) => setDraft({ ...draft, estimate: e.target.value ? Number(e.target.value) : undefined })} /></Field>
+          <Field label="Wert netto (€)" className="sm:col-span-2"><NumInput money value={draft.estimate} onChange={(estimate) => setDraft({ ...draft, estimate })} /></Field>
           <Field label="Beschreibung" className="sm:col-span-6"><Textarea rows={5} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></Field>
           <div className="sm:col-span-6">
             <span className="mb-1.5 block text-[13px] font-medium text-stone-700">Leistungen</span>

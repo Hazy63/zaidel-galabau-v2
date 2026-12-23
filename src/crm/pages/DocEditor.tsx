@@ -6,10 +6,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Mark } from '../../Logo'
 import { CATALOG } from '../catalog'
 import { db, log, touchJob, uid, type Customer, type Doc, type DocStatus, type Job, type LineItem } from '../db'
-import { dateLong, DOC_STATUS, money, num, totals, UNITS } from '../format'
+import { addDays, amount, dateLong, DOC_STATUS, lineTotal, money, num, totals, UNITS } from '../format'
 import { effectiveStatus } from '../hooks'
 import { isOffice, useMe } from '../session'
-import { Button, Chip, Field, Input, Modal, Select, Textarea } from '../ui'
+import { Button, Chip, Field, Input, Modal, NumInput, Select, Textarea } from '../ui'
 import { createDoc } from './JobDocs'
 
 export default function DocEditor() {
@@ -23,7 +23,6 @@ export default function DocEditor() {
   const [draft, setDraft] = useState<Doc | null>(null)
   const [mode, setMode] = useState<'edit' | 'view'>('view')
   const [catalog, setCatalog] = useState(false)
-  const dirty = useRef(false)
 
   useEffect(() => {
     if (doc && (!draft || draft.id !== doc.id)) {
@@ -32,23 +31,33 @@ export default function DocEditor() {
     }
   }, [doc, draft, office])
 
-  // Autosave
+  // Der Seitentitel ist beim Speichern als PDF der Dateiname
+  const fileTitle = draft && `${draft.kind === 'angebot' ? 'Angebot' : 'Rechnung'} ${draft.number} ${customer?.name ?? ''}`.trim()
   useEffect(() => {
-    if (!draft || !dirty.current) return
-    const t = setTimeout(() => {
-      dirty.current = false
-      db.docs.put(draft)
-    }, 400)
-    return () => clearTimeout(t)
-  }, [draft])
+    if (!fileTitle) return
+    const before = document.title
+    document.title = fileTitle
+    return () => {
+      document.title = before
+    }
+  }, [fileTitle])
 
   if (!draft || !job) return <div className="p-10 text-sm text-stone-500">Lädt …</div>
 
   const kindLabel = draft.kind === 'angebot' ? 'Angebot' : 'Rechnung'
   const st = effectiveStatus(draft)
+  // Gestellte Rechnungen bleiben, wie sie rausgegangen sind
+  const locked = draft.kind === 'rechnung' && draft.status !== 'entwurf'
+  const edit = office && !locked && mode === 'edit'
+  // Sofort speichern: mit Verzögerung fehlt beim schnellen Verlassen die letzte Eingabe
   const set = (p: Partial<Doc>) => {
-    dirty.current = true
-    setDraft((d) => (d ? { ...d, ...p } : d))
+    const next = { ...draft, ...p }
+    setDraft(next)
+    db.docs.put(next)
+  }
+  const setDate = (date: string) => {
+    const days = (Date.parse(draft.dueDate ?? '') - Date.parse(draft.date)) / 864e5
+    set({ date, ...(date && days >= 0 && { dueDate: addDays(date, days) }) })
   }
   const setItem = (i: number, p: Partial<LineItem>) => set({ items: draft.items!.map((x, k) => (k === i ? { ...x, ...p } : x)) })
   const move = (i: number, d: number) => {
@@ -61,7 +70,6 @@ export default function DocEditor() {
 
   async function changeStatus(s: DocStatus) {
     set({ status: s })
-    await db.docs.update(draft!.id, { status: s })
     await log(me.id, `${kindLabel} ${draft!.number}: ${DOC_STATUS[s].label}`, job!.id)
     if (s === 'angenommen' && job && ['anfrage', 'besichtigung', 'angebot'].includes(job.status)) {
       await db.jobs.update(job.id, { status: 'beauftragt', estimate: totals(draft!.items).net })
@@ -74,6 +82,7 @@ export default function DocEditor() {
   }
 
   async function toInvoice() {
+    if (draft!.id !== docId) return // zweiter Tipp, während die Rechnung schon öffnet
     const d = await createDoc(job!, 'rechnung', me.id, draft!)
     nav(`/app/auftraege/${job!.id}/dokument/${d.id}`, { replace: true })
   }
@@ -89,7 +98,7 @@ export default function DocEditor() {
     : undefined
 
   return (
-    <div className="min-h-dvh bg-stone-200/70">
+    <div className="min-h-dvh bg-stone-200/70 print:bg-white">
       <div className="no-print sticky top-0 z-30 border-b border-stone-300 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-4 py-2.5">
           <Link to={`/app/auftraege/${job.id}?tab=dokumente`} className="grid size-9 place-items-center rounded-lg text-stone-600 hover:bg-stone-100" aria-label="Zurück">
@@ -108,7 +117,7 @@ export default function DocEditor() {
           ) : (
             st && <Chip className={DOC_STATUS[st].chip}>{DOC_STATUS[st].label}</Chip>
           )}
-          {office && (
+          {office && !locked && (
             <div className="inline-flex rounded-lg bg-stone-100 p-0.5">
               <button onClick={() => setMode('edit')} className={clsx('flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium', mode === 'edit' ? 'bg-white shadow-card' : 'text-stone-600')}><Pencil size={14} /> Bearbeiten</button>
               <button onClick={() => setMode('view')} className={clsx('flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium', mode === 'view' ? 'bg-white shadow-card' : 'text-stone-600')}><Eye size={14} /> Vorschau</button>
@@ -117,16 +126,16 @@ export default function DocEditor() {
           {me.canSeePrices && <Button size="sm" icon={<Printer size={15} />} onClick={() => (setMode('view'), setTimeout(() => window.print(), 50))}>PDF / Drucken</Button>}
           {office && mailto && <a href={mailto}><Button size="sm" icon={<Mail size={15} />}>Senden</Button></a>}
           {office && draft.kind === 'angebot' && <Button size="sm" variant="clay" icon={<Receipt size={15} />} onClick={toInvoice}>In Rechnung umwandeln</Button>}
-          {office && <Button size="sm" variant="danger" icon={<Trash2 size={15} />} onClick={remove} aria-label="Löschen" />}
+          {office && !locked && <Button size="sm" variant="danger" icon={<Trash2 size={15} />} onClick={remove} aria-label="Löschen" />}
         </div>
       </div>
 
-      {mode === 'edit' && office ? (
+      {edit ? (
         <div className="mx-auto max-w-5xl px-4 py-6">
           <div className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-stone-200 sm:p-7">
             <div className="grid gap-4 sm:grid-cols-4">
               <Field label="Betreff" className="sm:col-span-2"><Input value={draft.title} onChange={(e) => set({ title: e.target.value })} /></Field>
-              <Field label="Datum"><Input type="date" value={draft.date} onChange={(e) => set({ date: e.target.value })} /></Field>
+              <Field label="Datum"><Input type="date" value={draft.date} onChange={(e) => setDate(e.target.value)} /></Field>
               {draft.kind === 'rechnung' ? (
                 <Field label="Fällig am"><Input type="date" value={draft.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value })} /></Field>
               ) : <div />}
@@ -150,17 +159,17 @@ export default function DocEditor() {
                       <Input placeholder="Details (optional)" value={it.detail ?? ''} onChange={(e) => setItem(i, { detail: e.target.value })} className="text-[13px] text-stone-600" />
                     </div>
                     <div className="col-span-2 grid grid-cols-3 gap-2 md:contents">
-                      <Input type="number" inputMode="decimal" step="any" className="text-right" value={it.qty} onChange={(e) => setItem(i, { qty: Number(e.target.value) })} />
-                      <Select value={it.unit} onChange={(e) => setItem(i, { unit: e.target.value })}>
+                      <NumInput className="text-right" value={it.qty} onChange={(n) => setItem(i, { qty: n ?? 0 })} />
+                      <Select className="pr-1!" value={it.unit} onChange={(e) => setItem(i, { unit: e.target.value })}>
                         {UNITS.map((u) => <option key={u}>{u}</option>)}
                       </Select>
-                      <Input type="number" inputMode="decimal" step="any" className="text-right" value={it.price} onChange={(e) => setItem(i, { price: Number(e.target.value) })} />
+                      <NumInput money className="text-right" value={it.price} onChange={(n) => setItem(i, { price: n ?? 0 })} />
                     </div>
-                    <div className="tabular pt-2.5 text-right text-[14px] font-medium">{money(it.qty * it.price)}</div>
+                    <div className="tabular pt-2.5 text-right text-[14px] font-medium">{money(lineTotal(it))}</div>
                     <div className="flex justify-end gap-0.5 pt-1">
-                      <button onClick={() => move(i, -1)} className="grid size-8 place-items-center rounded-md text-stone-400 hover:bg-stone-100" aria-label="Hoch"><ArrowUp size={14} /></button>
-                      <button onClick={() => move(i, 1)} className="grid size-8 place-items-center rounded-md text-stone-400 hover:bg-stone-100" aria-label="Runter"><ArrowDown size={14} /></button>
-                      <button onClick={() => set({ items: draft.items!.filter((_, k) => k !== i) })} className="grid size-8 place-items-center rounded-md text-stone-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Entfernen"><X size={15} /></button>
+                      <button onClick={() => move(i, -1)} className="grid size-11 place-items-center rounded-md text-stone-400 md:size-8 hover:bg-stone-100" aria-label="Hoch"><ArrowUp size={14} /></button>
+                      <button onClick={() => move(i, 1)} className="grid size-11 place-items-center rounded-md text-stone-400 md:size-8 hover:bg-stone-100" aria-label="Runter"><ArrowDown size={14} /></button>
+                      <button onClick={() => set({ items: draft.items!.filter((_, k) => k !== i) })} className="grid size-11 place-items-center rounded-md text-stone-400 md:size-8 hover:bg-rose-50 hover:text-rose-600" aria-label="Entfernen"><X size={15} /></button>
                     </div>
                   </div>
                 ))}
@@ -242,15 +251,16 @@ function Sheet({ doc, job, customer, showPrice }: { doc: Doc; job: Job; customer
         </div>
         <table className="text-[9pt]">
           <tbody>
-            <tr><td className="pr-4 text-stone-500">{kind}-Nr.</td><td className="font-medium">{doc.number}</td></tr>
+            <tr><td className="pr-4 text-stone-500">{kind}s-Nr.</td><td className="font-medium">{doc.number}</td></tr>
             <tr><td className="pr-4 text-stone-500">Datum</td><td>{dateLong(doc.date)}</td></tr>
             <tr><td className="pr-4 text-stone-500">Auftrag</td><td>{job.number}</td></tr>
+            {doc.kind === 'rechnung' && job.startDate && <tr><td className="pr-4 text-stone-500">Ausführung</td><td>{[...new Set([job.startDate, job.endDate ?? job.startDate])].map(dateLong).join(' – ')}</td></tr>}
             {doc.kind === 'rechnung' && doc.dueDate && <tr><td className="pr-4 text-stone-500">Fällig</td><td>{dateLong(doc.dueDate)}</td></tr>}
           </tbody>
         </table>
       </div>
 
-      <h1 className="mt-[12mm] text-[14pt] font-semibold">{kind} {doc.number}</h1>
+      <h1 className="mt-[9mm] text-[14pt] font-semibold">{doc.title || kind}</h1>
       <p className="mt-0.5 text-stone-600">Bauvorhaben: {job.title} · {job.street}, {job.city}</p>
       {doc.intro && <p className="mt-4 whitespace-pre-line">{doc.intro}</p>}
 
@@ -267,31 +277,33 @@ function Sheet({ doc, job, customer, showPrice }: { doc: Doc; job: Job; customer
         </thead>
         <tbody>
           {doc.items?.map((it, i) => (
-            <tr key={it.id} className="border-b border-stone-200 align-top">
-              <td className="py-2 text-stone-500">{i + 1}</td>
-              <td className="py-2 pr-3">
+            <tr key={it.id} className="break-inside-avoid border-b border-stone-200 align-top">
+              <td className="py-1.5 text-stone-500">{i + 1}</td>
+              <td className="py-1.5 pr-3">
                 <div>{it.title || <span className="text-stone-300">–</span>}</div>
                 {it.detail && <div className="text-[8.5pt] text-stone-500">{it.detail}</div>}
               </td>
-              <td className="tabular py-2 text-right">{num(it.qty)}</td>
-              <td className="py-2 pl-2">{it.unit}</td>
-              {showPrice && <td className="tabular py-2 text-right">{it.price.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>}
-              {showPrice && <td className="tabular py-2 text-right">{(it.qty * it.price).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>}
+              <td className="tabular py-1.5 text-right">{num(it.qty)}</td>
+              <td className="py-1.5 pl-2">{it.unit}</td>
+              {showPrice && <td className="tabular py-1.5 text-right">{amount(it.price)}</td>}
+              {showPrice && <td className="tabular py-1.5 text-right">{amount(lineTotal(it))}</td>}
             </tr>
           ))}
         </tbody>
       </table>
 
-      {showPrice ? <Totals items={doc.items} className="mt-4 ml-auto w-[70mm] text-[10pt]" /> : <p className="mt-4 text-right text-[9pt] text-stone-400 italic">Preise ausgeblendet</p>}
+      {showPrice ? <Totals items={doc.items} className="mt-4 ml-auto w-[70mm] break-inside-avoid text-[10pt]" /> : <p className="mt-4 text-right text-[9pt] text-stone-400 italic">Preise ausgeblendet</p>}
 
-      {doc.outro && <p className="mt-8 whitespace-pre-line">{doc.outro}</p>}
-      <p className="mt-6">Mit freundlichen Grüßen<br /><span className="font-display text-[13pt] text-moss-900">Dimitri Zaidel</span></p>
+      <div className="mt-8 flex grow break-inside-avoid flex-col">
+        {doc.outro && <p className="mb-6 whitespace-pre-line">{doc.outro}</p>}
+        <p className="mb-6">Mit freundlichen Grüßen<br /><span className="font-display text-[13pt] text-moss-900">Dimitri Zaidel</span></p>
 
-      <footer className="mt-auto grid grid-cols-3 gap-4 border-t border-stone-300 pt-3 text-[7.5pt] leading-snug text-stone-500">
-        <div>Zaidel Garten- und Landschaftsbau<br />Inh. Dimitri Zaidel<br />Löwengasse 2, 63924 Kleinheubach</div>
-        <div>Bankverbindung<br />IBAN DE•• •••• •••• •••• •••• ••<br />(wird bei Einrichtung hinterlegt)</div>
-        <div>Steuernummer / USt-IdNr.<br />wird bei Einrichtung hinterlegt<br />dzaidel01@gmail.com</div>
-      </footer>
+        <footer className="mt-auto grid grid-cols-3 gap-4 border-t border-stone-300 pt-3 text-[7.5pt] leading-snug text-stone-500">
+          <div>Zaidel Garten- und Landschaftsbau<br />Inh. Dimitri Zaidel<br />Löwengasse 2, 63924 Kleinheubach</div>
+          <div>Bankverbindung<br />IBAN DE•• •••• •••• •••• •••• ••<br />(wird bei Einrichtung hinterlegt)</div>
+          <div>Steuernummer / USt-IdNr.<br />wird bei Einrichtung hinterlegt<br />dzaidel01@gmail.com</div>
+        </footer>
+      </div>
     </article>
   )
 }
