@@ -58,7 +58,7 @@ ok(await p.evaluate(() => document.body.innerText.includes('Anmelden')), 'Auftra
 await clickText('button', 'Büro Zaidel')
 for (const k of '1234') await p.keyboard.press(k)
 await wait(1000)
-await p.goto(base + '#/app/auftraege?status=anfrage', { waitUntil: 'networkidle0' })
+await p.goto(base + '#/app/auftraege?status=anfrage') // nicht auf Netzruhe warten (trat hier nicht immer ein), darunter wird auf den Inhalt gewartet
 // auf den Inhalt warten statt fester Pause (war mit 500 ms gelegentlich zu knapp)
 const listed = await p
   .waitForFunction(() => document.body.innerText.includes('Terrasse') && document.body.innerText.includes('Erika Muster'), { timeout: 6000 })
