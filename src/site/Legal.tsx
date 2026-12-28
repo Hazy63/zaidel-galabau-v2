@@ -1,9 +1,13 @@
 import { ArrowLeft } from 'lucide-react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Wordmark } from '../Logo'
 import { CONTACT } from './content'
 
 export default function Legal({ page }: { page: 'impressum' | 'datenschutz' }) {
+  useEffect(() => {
+    document.title = `${page === 'impressum' ? 'Impressum' : 'Datenschutz'} · Zaidel`
+  }, [page])
   return (
     <div className="min-h-dvh bg-stone-50">
       <header className="border-b border-stone-200 bg-white">

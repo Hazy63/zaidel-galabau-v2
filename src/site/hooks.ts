@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 
 export function ScrollToTop() {
@@ -8,6 +8,36 @@ export function ScrollToTop() {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [pathname])
   return null
+}
+
+/** Vollbild-Ebenen: Fokus hinein, Tab bleibt drin, Escape schließt, danach zurück zum Auslöser */
+export function useDialog(open: boolean, onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
+  useEffect(() => {
+    const el = ref.current
+    if (!open || !el) return
+    const before = document.activeElement as HTMLElement | null
+    const items = () => [...el.querySelectorAll<HTMLElement>('a[href], button')].filter((x) => x.offsetParent)
+    items()[0]?.focus()
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close.current()
+      if (e.key !== 'Tab') return
+      const list = items()
+      const at = list.indexOf(document.activeElement as HTMLElement)
+      e.preventDefault()
+      list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus()
+    }
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('keydown', key)
+      before?.focus()
+    }
+  }, [open])
+  return ref
 }
 
 /** Blendet Elemente mit .reveal beim Scrollen ein */

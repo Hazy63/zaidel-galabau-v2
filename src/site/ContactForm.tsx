@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { ArrowRight, Check, ImagePlus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CONTACT } from './content'
 
 const TOPICS = ['Pflaster / Einfahrt', 'Mauer / Naturstein', 'Treppe', 'Terrasse', 'Zaun / Sichtschutz', 'Garten neu anlegen', 'Gartenpflege', 'Sonstiges']
 
@@ -25,12 +26,32 @@ export default function ContactForm({ prefill }: { prefill?: Prefill }) {
   const [state, setState] = useState<'idle' | 'sending' | 'done'>('idle')
   const [jobId, setJobId] = useState<string>()
 
-  const valid = f.name.trim() && (f.phone.trim() || f.email.trim()) && f.message.trim() && consent
+  const phoneOk = f.phone.replace(/\D/g, '').length >= 6
+  const missing = [
+    !f.name.trim() && 'Ihr Name',
+    !phoneOk && !f.email.trim() && (f.phone.trim() ? 'eine vollständige Telefonnummer' : 'Telefon oder E-Mail'),
+    !f.message.trim() && 'Ihre Nachricht',
+    !consent && 'Ihr Häkchen beim Einverständnis',
+  ].filter(Boolean)
+  const [tried, setTried] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!valid) return
+    setTried(true)
+    if (missing.length) return
     setState('sending')
+    setFailed(false)
+    try {
+      await save()
+    } catch {
+      // z. B. Funkloch beim Nachladen: nicht ewig „Wird gesendet …“
+      setState('idle')
+      setFailed(true)
+    }
+  }
+
+  async function save() {
     const [{ db, log, nextNumber, uid }, { ensureSeed }, { shrinkImage }] = await Promise.all([import('../crm/db'), import('../crm/seed'), import('../crm/ui')])
     await ensureSeed()
     const customerId = uid()
@@ -126,9 +147,15 @@ export default function ContactForm({ prefill }: { prefill?: Prefill }) {
         <span>Ich bin einverstanden, dass meine Angaben zur Bearbeitung der Anfrage gespeichert werden. Details in der <Link to="/datenschutz" className="underline">Datenschutzerklärung</Link>.</span>
       </label>
 
-      <button disabled={!valid || state === 'sending'} className="btn w-full disabled:opacity-50 sm:w-auto">
+      <button disabled={state === 'sending'} className="btn w-full disabled:opacity-50 sm:w-auto">
         {state === 'sending' ? 'Wird gesendet …' : <>Anfrage senden <ArrowRight size={17} /></>}
       </button>
+      {tried && missing.length > 0 && <p role="alert" className="font-bold text-white">Es fehlt noch: {missing.join(', ')}.</p>}
+      {failed && (
+        <p role="alert" className="font-bold text-white">
+          Das Senden hat nicht geklappt. Bitte rufen Sie an: <a className="underline" href={CONTACT.phoneHref}>{CONTACT.phone}</a>
+        </p>
+      )}
       <p className="t-small text-white/75">* Pflichtfelder. Telefon oder E-Mail reicht.</p>
     </form>
   )

@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Mark } from '../Logo'
 import { img } from '../crm/format'
 import ContactForm, { type Prefill } from './ContactForm'
+import { useDialog } from './hooks'
 import { AREA, CATS, CONTACT, PROJECTS } from './content'
 import { GROUPS, HERO_FRAMES, PLANS, STEPS, fmt } from './content-v2'
 import './v2.css'
@@ -63,7 +64,8 @@ export default function Site({ page }: { page: Page }) {
   const [menu, setMenu] = useState(false)
   const loc = useLocation()
 
-  useEffect(() => setMenu(false), [loc.pathname])
+  useEffect(() => setMenu(false), [loc.key])
+  const menuRef = useDialog(menu, () => setMenu(false))
   useEffect(() => {
     document.title = { start: 'Zaidel Garten- und Landschaftsbau · Kleinheubach', arbeiten: 'Arbeiten · Zaidel', ablauf: 'Ablauf und Angebot · Zaidel', kontakt: 'Kontakt · Zaidel' }[page]
   }, [page])
@@ -102,7 +104,7 @@ export default function Site({ page }: { page: Page }) {
       <Footer calm={calm} toggleCalm={toggleCalm} />
 
       {menu && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-[var(--inverse)] px-[var(--margin)] pt-5 pb-8 text-white" role="dialog" aria-modal="true" aria-label="Menü">
+        <div ref={menuRef} className="fixed inset-0 z-50 flex flex-col bg-[var(--inverse)] px-[var(--margin)] pt-5 pb-8 text-white" role="dialog" aria-modal="true" aria-label="Menü">
           <div className="flex items-center justify-between">
             <Link to="/" className="t-small flex items-center gap-2 font-bold"><Mark className="size-7 text-[var(--accent)]" dot="#fff" /> Zaidel</Link>
             <button onClick={() => setMenu(false)} className="grid size-12 place-items-center" aria-label="Menü schließen"><X size={26} strokeWidth={1.5} /></button>
@@ -174,6 +176,9 @@ function Hero({ calm, openMenu }: { calm: boolean; openMenu: () => void }) {
   }, [running, n])
 
   const cur = HERO_FRAMES[i]
+  // Funkloch: nur das sichtbare und das nächste Foto holen, schon geladene bleiben
+  const [seen, setSeen] = useState(1)
+  if (i + 1 > seen) setSeen(i + 1)
   return (
     <section aria-label="Zaidel Garten- und Landschaftsbau" className="hero-layer relative h-svh min-h-[560px] overflow-hidden" style={{ backgroundColor: cur.ground }}>
       {/* Bildstapel: jedes neue Foto wird von unten eingesetzt wie ein Stein */}
@@ -181,14 +186,13 @@ function Hero({ calm, openMenu }: { calm: boolean; openMenu: () => void }) {
         {HERO_FRAMES.map((f, k) => (
           <div key={f.img} className="hero-frame absolute inset-0 overflow-hidden" data-state={k < i ? 'prev' : k === i ? 'on' : 'next'} style={{ zIndex: k }}>
             <img
-              src={img(f.img)}
+              src={k <= seen ? img(f.img) : undefined}
               alt={f.title}
               width={1200}
               height={1800}
               className="photo size-full object-cover"
               style={f.pos ? { objectPosition: f.pos } : undefined}
               fetchPriority={k === 0 ? 'high' : 'low'}
-              loading={k < 2 ? 'eager' : 'lazy'}
             />
           </div>
         ))}
@@ -368,20 +372,18 @@ function Lightbox({ list, index, onChange, onClose }: { list: typeof PROJECTS; i
   const prev = useCallback(() => onChange((index - 1 + n) % n), [index, n, onChange])
   const next = useCallback(() => onChange((index + 1) % n), [index, n, onChange])
   const [touchX, setTouchX] = useState<number | null>(null)
-  const closeRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useDialog(true, onClose)
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
       if (e.key === 'ArrowRight') next()
       if (e.key === 'ArrowLeft') prev()
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
-  }, [next, prev, onClose])
+  }, [next, prev])
 
   useEffect(() => {
-    closeRef.current?.focus()
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = ''
@@ -394,10 +396,10 @@ function Lightbox({ list, index, onChange, onClose }: { list: typeof PROJECTS; i
 
   const p = list[index]
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#101311] text-white" onClick={onClose} role="dialog" aria-modal="true" aria-label={p.title}>
+    <div ref={dialogRef} className="fixed inset-0 z-50 flex flex-col bg-[#101311] text-white" onClick={onClose} role="dialog" aria-modal="true" aria-label={p.title}>
       <div className="wrap flex h-16 items-center justify-between">
         <span className="t-small">{index + 1} von {n}</span>
-        <button ref={closeRef} className="grid size-12 place-items-center" aria-label="Schließen"><X size={26} strokeWidth={1.5} /></button>
+        <button className="grid size-12 place-items-center" aria-label="Schließen"><X size={26} strokeWidth={1.5} /></button>
       </div>
       <div
         className="relative flex min-h-0 flex-1 items-center justify-center px-2 md:px-20"
