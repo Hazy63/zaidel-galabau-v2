@@ -18,9 +18,10 @@
     <title>Zaidel Garten- und Landschaftsbau · Kleinheubach</title>
   </head>
   <body>
-    <!-- steht da, bis das Skript geladen ist (Funkloch) oder wenn es aus ist; React ersetzt es -->
+    <!-- steht nach zwei Sekunden da, wenn das Skript noch lädt (Funkloch) oder wenn es aus ist; React ersetzt es -->
     <div id="root">
-      <p style="font: 1.25rem/1.6 system-ui, sans-serif; margin: 2rem 1rem">
+      <style>@keyframes spaet { from { visibility: hidden } }</style>
+      <p style="font: 1.25rem/1.6 system-ui, sans-serif; margin: 2rem 1rem; animation: spaet 2s step-end">
         <strong>Zaidel Garten- und Landschaftsbau</strong><br />
         Kleinheubach am Main<br />
         Telefon <a href="tel:+4993759294537">09375 929 45 37</a><br />
