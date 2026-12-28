@@ -40,11 +40,11 @@ async function start(vp = HANDY, tag, ctx) {
       await s.go(hash)
     },
     anfrage: async () => {
-      await p.type('#kontakt input[placeholder^="Ihr Name"]', 'Max Test')
-      await p.type('#kontakt input[placeholder="Telefon"]', '0171 1234567')
-      await p.type('#kontakt textarea', 'Terrasse ca. 25 m²')
-      await p.click('#kontakt input[type=checkbox]')
-      await s.klick('#kontakt button', 'Anfrage senden')
+      await p.type('form input[placeholder^="Ihr Name"]', 'Max Test')
+      await p.type('form input[placeholder="Telefon"]', '0171 1234567')
+      await p.type('form textarea', 'Terrasse ca. 25 m²')
+      await p.click('form input[type=checkbox]')
+      await s.klick('form button', 'Anfrage senden')
       await wait(900)
     },
     anmelden: async (name, pin) => {
@@ -59,11 +59,11 @@ async function start(vp = HANDY, tag, ctx) {
 // 1) Schritt 2 bis 5: Anfrage nur mit Pflichtfeldern, Angebot, abmelden, als Paul weiter
 {
   const s = await start()
-  await s.p.goto(base, { waitUntil: 'networkidle0' })
+  await s.p.goto(base + '#/kontakt', { waitUntil: 'networkidle0' })
   const verdeckt = await s.p.evaluate(async () => {
     document.documentElement.style.scrollBehavior = 'auto'
     const namen = []
-    for (const f of document.querySelectorAll('#kontakt form :is(input:not([type=file]), textarea, button)')) {
+    for (const f of document.querySelectorAll('form :is(input:not([type=file]), textarea, button)')) {
       f.scrollIntoView({ block: 'end' })
       await new Promise((r) => setTimeout(r, 400))
       const r = f.getBoundingClientRect()
@@ -127,6 +127,8 @@ async function start(vp = HANDY, tag, ctx) {
   const s = await start()
   await s.p.goto(base, { waitUntil: 'networkidle0' })
   await s.p.setOfflineMode(true)
+  await s.klick('a', 'Vor-Ort-Termin anfragen')
+  await wait(700)
   await s.anfrage()
   ok((await s.text()).includes('Danke, Max'), 'Ohne Netz: Anfrage geht durch')
   await s.klick('a', 'Team-Login')
