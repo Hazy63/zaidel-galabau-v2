@@ -22,7 +22,12 @@ export default function NewJobModal({ open, onClose, customerId }: { open: boole
   const [desc, setDesc] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const valid = title.trim() && (mode === 'existing' ? cid : c.name.trim() && c.city.trim())
+  const missing = [
+    !title.trim() && 'was gemacht werden soll',
+    mode === 'existing' ? !cid && 'der Kunde' : !c.name.trim() && 'Name',
+    mode === 'new' && !c.city.trim() && 'Ort',
+  ].filter(Boolean)
+  const valid = !missing.length
 
   async function save() {
     if (!valid) return
@@ -143,6 +148,7 @@ export default function NewJobModal({ open, onClose, customerId }: { open: boole
         <Field label="Beschreibung">
           <Textarea rows={3} placeholder="Maße, Material, Besonderheiten vor Ort …" value={desc} onChange={(e) => setDesc(e.target.value)} />
         </Field>
+        {!valid && <p className="text-[13px] text-stone-600">Es fehlt noch: {missing.join(', ')}</p>}
       </div>
     </Modal>
   )
