@@ -112,7 +112,7 @@ export default function JobDetail() {
       </div>
 
       <div className="sticky top-14 z-20 -mx-4 mt-6 border-b border-stone-200 bg-stone-50/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
-        <div className="-mb-px flex gap-1 overflow-x-auto">
+        <div className="-mx-2 -mb-px flex justify-between overflow-x-auto sm:mx-0 sm:justify-start sm:gap-1">
           {TABS.map((t) => {
             const n = counts?.[t.id as keyof typeof counts]
             return (
@@ -120,7 +120,7 @@ export default function JobDetail() {
                 key={t.id}
                 onClick={() => setParams(t.id === 'uebersicht' ? {} : { tab: t.id }, { replace: true })}
                 className={clsx(
-                  'flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-[14px] font-medium transition',
+                  'flex h-11 shrink-0 items-center gap-1 border-b-2 px-1 text-[13px] font-medium transition sm:gap-1.5 sm:px-3 sm:text-[14px]',
                   tab === t.id ? 'border-moss-700 text-stone-900' : 'border-transparent text-stone-500 hover:text-stone-800',
                 )}
               >
