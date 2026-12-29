@@ -137,12 +137,13 @@ function DocGroup({ title, icon, docs, showPrice, jobId }: { title: string; icon
             <Link key={d.id} to={`/app/auftraege/${jobId}/dokument/${d.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-stone-50">
               <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-moss-100 text-moss-700">{icon}</span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[14px] font-medium">{d.number} · {d.title}</div>
+                <div className="text-[14px] font-medium sm:truncate">{d.number} · {d.title}</div>
                 <div className="text-[12.5px] text-stone-500">
                   {dateLong(d.date)}
                   {d.kind === 'rechnung' && d.dueDate && <> · fällig {dateLong(d.dueDate)}</>}
                   {' · '}{d.items?.length ?? 0} Position{d.items?.length === 1 ? '' : 'en'}
                 </div>
+                {showPrice && <div className="tabular mt-0.5 text-[14px] font-semibold sm:hidden">{money(docGross(d))}</div>}
               </div>
               {s && <Chip className={DOC_STATUS[s].chip}>{DOC_STATUS[s].label}</Chip>}
               {showPrice && <span className="tabular hidden w-28 text-right text-[14px] font-semibold sm:block">{money(docGross(d))}</span>}
