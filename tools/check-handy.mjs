@@ -36,4 +36,9 @@ await go('#/app')
 await klick('Neuer Auftrag')
 ok((await text()).includes('Es fehlt noch: was gemacht werden soll, Name, Ort'), 'Neuer Auftrag: sagt, was fehlt')
 
+// Tablet quer: „Heute im Einsatz“ war rechts abgeschnitten
+await p.setViewport({ width: 1024, height: 768 })
+await go('#/app')
+ok(await p.evaluate(() => { const k = [...document.querySelectorAll('main .shadow-card')]; return k.length > 0 && k.every((e) => e.scrollWidth - e.clientWidth <= 2) }), 'Übersicht bei 1024 px: keine Karte schneidet etwas ab')
+
 await b.close()

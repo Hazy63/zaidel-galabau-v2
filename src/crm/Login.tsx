@@ -83,7 +83,7 @@ export default function Login() {
                       <span className="block font-medium">{u.name}</span>
                       <span className="block text-[13px] text-stone-500">{u.title}</span>
                     </span>
-                    <span className="text-xs text-stone-400">{ROLE_LABEL[u.role]}</span>
+                    <span className="text-xs text-stone-600">{ROLE_LABEL[u.role]}</span>
                   </button>
                 ))}
               </div>

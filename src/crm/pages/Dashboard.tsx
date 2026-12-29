@@ -82,7 +82,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1.6fr_1fr]">
         <div className="min-w-0 space-y-8">
           <section>
             <SectionTitle action={<Link to="/app/plan" className="text-[13px] font-medium text-moss-700 hover:underline">Einsatzplan</Link>}>
