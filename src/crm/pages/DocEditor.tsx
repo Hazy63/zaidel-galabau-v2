@@ -139,7 +139,7 @@ export default function DocEditor() {
               {draft.kind === 'rechnung' ? (
                 <Field label="Fällig am"><Input type="date" value={draft.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value })} /></Field>
               ) : <div />}
-              <Field label="Einleitung" className="sm:col-span-4"><Textarea rows={2} value={draft.intro ?? ''} onChange={(e) => set({ intro: e.target.value })} /></Field>
+              <Field label="Einleitung" className="sm:col-span-4"><Textarea rows={2} className="field-sizing-content" value={draft.intro ?? ''} onChange={(e) => set({ intro: e.target.value })} /></Field>
             </div>
 
             <div className="mt-6">
@@ -159,11 +159,20 @@ export default function DocEditor() {
                       <Input placeholder="Details (optional)" value={it.detail ?? ''} onChange={(e) => setItem(i, { detail: e.target.value })} className="text-[13px] text-stone-600" />
                     </div>
                     <div className="col-span-2 grid grid-cols-3 gap-2 md:contents">
-                      <NumInput className="text-right" value={it.qty} onChange={(n) => setItem(i, { qty: n ?? 0 })} />
-                      <Select className="pr-1!" value={it.unit} onChange={(e) => setItem(i, { unit: e.target.value })}>
-                        {UNITS.map((u) => <option key={u}>{u}</option>)}
-                      </Select>
-                      <NumInput money className="text-right" value={it.price} onChange={(n) => setItem(i, { price: n ?? 0 })} />
+                      <label className="block">
+                        <span className="mb-1 block text-[12px] text-stone-500 md:sr-only">Menge</span>
+                        <NumInput className="text-right" value={it.qty} onChange={(n) => setItem(i, { qty: n ?? 0 })} />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-[12px] text-stone-500 md:sr-only">Einheit</span>
+                        <Select className="pr-1!" value={it.unit} onChange={(e) => setItem(i, { unit: e.target.value })}>
+                          {UNITS.map((u) => <option key={u}>{u}</option>)}
+                        </Select>
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-[12px] text-stone-500 md:sr-only">Preis je Einheit</span>
+                        <NumInput money className="text-right" value={it.price} onChange={(n) => setItem(i, { price: n ?? 0 })} />
+                      </label>
                     </div>
                     <div className="tabular pt-2.5 text-right text-[14px] font-medium">{money(lineTotal(it))}</div>
                     <div className="flex justify-end gap-0.5 pt-1">
@@ -178,7 +187,7 @@ export default function DocEditor() {
               <Totals items={draft.items} className="mt-6 ml-auto max-w-xs" />
             </div>
 
-            <Field label="Schlusstext" className="mt-6"><Textarea rows={2} value={draft.outro ?? ''} onChange={(e) => set({ outro: e.target.value })} /></Field>
+            <Field label="Schlusstext" className="mt-6"><Textarea rows={2} className="field-sizing-content" value={draft.outro ?? ''} onChange={(e) => set({ outro: e.target.value })} /></Field>
             <p className="mt-4 text-xs text-stone-400">Änderungen werden automatisch gespeichert.</p>
           </div>
         </div>
