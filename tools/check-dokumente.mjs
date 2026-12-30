@@ -1,10 +1,12 @@
 // Angebot und Rechnung im echten Browser: Eingabe, Summen, Speichern, Abschlag, Nummern, Ausdruck.
-// Aufruf (vorher `npx vite preview`): node tools/check-dokumente.mjs [baseUrl]
+// Aufruf (vorher `npx vite preview`): node tools/check-dokumente.mjs [baseUrl] [Abschnitte, z. B. 1,2], ohne Abschnitte alles
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 const base = process.argv[2] ?? 'http://localhost:4173/'
 mkdirSync('shots', { recursive: true })
+const teile = process.argv[3]?.split(',')
+const dran = (n) => !teile || teile.includes(String(n))
 const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--lang=de-DE'] })
 const errs = []
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -72,7 +74,7 @@ const cent = (t) => Number(t.replace(/[^\d-]/g, ''))
 const netto = (d) => d.items.reduce((s, i) => s + Math.round(i.qty * i.price * 100), 0)
 
 // 1) Zahlen tippen wie im Büro
-{
+if (dran(1)) {
   const { ctx, p, go, tabelle, tippe, summen, knopf } = await start()
   await go('#/app/auftraege/j6/dokument/d6')
   const pos = async () => (await wait(600), (await tabelle('docs')).find((d) => d.id === 'd6').items[0])
@@ -104,7 +106,7 @@ const netto = (d) => d.items.reduce((s, i) => s + Math.round(i.qty * i.price * 1
 }
 
 // 2) Summen auf dem Blatt
-{
+if (dran(2)) {
   const { ctx, p, go, tabelle, ablegen, summen } = await start()
   const d6 = (await tabelle('docs')).find((d) => d.id === 'd6')
   await ablegen({ ...d6, id: 'x1', number: 'AN-TEST-1', status: 'versendet', items: [{ id: 'a', title: 'A', qty: 2.5, unit: 'm²', price: 13.97 }, { id: 'b', title: 'B', qty: 2.5, unit: 'm²', price: 13.97 }, { id: 'c', title: 'C', qty: 2.5, unit: 'm²', price: 13.97 }, { id: 'd', title: 'D', qty: 1.125, unit: 'm³', price: 420 }] })
@@ -119,7 +121,7 @@ const netto = (d) => d.items.reduce((s, i) => s + Math.round(i.qty * i.price * 1
 }
 
 // 3) Nichts geht verloren, nichts entsteht doppelt
-{
+if (dran(3)) {
   const { ctx, p, go, tabelle, tippe, knopf } = await start()
   await go('#/app/auftraege/j6/dokument/d6')
   await tippe(1, '199')
@@ -143,7 +145,7 @@ const netto = (d) => d.items.reduce((s, i) => s + Math.round(i.qty * i.price * 1
 }
 
 // 4) Abschlag und Schlussrechnung
-{
+if (dran(4)) {
   const { ctx, go, tabelle, knopf, summen, text } = await start()
   const docs = await tabelle('docs')
   const an = docs.find((d) => d.id === 'd1')
@@ -161,7 +163,7 @@ const netto = (d) => d.items.reduce((s, i) => s + Math.round(i.qty * i.price * 1
 }
 
 // 5) Beschriftung und Nummern, auch nach dem Jahreswechsel
-{
+if (dran(5)) {
   const { ctx, p, go, text } = await start()
   await go('#/app/auftraege/j1/dokument/d1r')
   const blatt = await p.$eval('.print-sheet', (e) => e.innerText)
@@ -187,7 +189,7 @@ const netto = (d) => d.items.reduce((s, i) => s + Math.round(i.qty * i.price * 1
 }
 
 // 6) Ausdruck: nichts zerrissen, Rand auf jeder Seite
-{
+if (dran(6)) {
   const { ctx, p, go, tabelle, ablegen } = await start()
   const d6 = (await tabelle('docs')).find((d) => d.id === 'd6')
   const blatt = async (n) => {
@@ -207,6 +209,34 @@ const netto = (d) => d.items.reduce((s, i) => s + Math.round(i.qty * i.price * 1
   })
   ok(parseFloat(css.oben) >= 10 && parseFloat(css.unten) >= 10, `Jede Seite hat oben und unten Rand (${css.oben} / ${css.unten})`)
   ok(css.summe && css.zeilen, `Summenblock und Zeilen werden nicht zerrissen (Summe ${css.summe}, Zeilen ${css.zeilen})`)
+  await ctx.close()
+}
+
+// 7) Zahlungserinnerung zur überfälligen Rechnung, auch für Kunden ohne E-Mail
+if (dran(7)) {
+  const { ctx, p, go, tabelle, ablegen, knopf, summen } = await start()
+  const d12r = (await tabelle('docs')).find((d) => d.id === 'd12r')
+  await go('#/app/auftraege/j12/dokument/d12r')
+  const gesamt = (await summen())[2]
+  await p.evaluate(() => { window.print = () => {} })
+  await (await knopf('Zahlungserinnerung')).click()
+  await wait(200)
+  const brief = (await p.$eval('.print-sheet', (e) => e.innerText)).replace(/\u00a0/g, ' ')
+  const de = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
+  ok([d12r.number, gesamt, `war am ${de(-19)} fällig`, `bis zum ${de(7)}`, 'Ingrid Roth'].every((x) => brief.includes(x)), `Erinnerung nennt Nummer, Betrag ${gesamt}, Fälligkeit und neue Frist`)
+  ok((await p.title()).startsWith('Zahlungserinnerung RE-'), `PDF heißt ${await p.title()}`)
+  await (await knopf('PDF / Drucken')).click()
+  await wait(400)
+  ok((await tabelle('activities')).filter((a) => a.text === `Zahlungserinnerung zu ${d12r.number} erstellt`).length === 1, 'Erinnerung steht einmal im Verlauf')
+  await ablegen({ ...d12r, id: 'm1', jobId: 'j1' })
+  await go('#/app/auftraege/j1/dokument/m1')
+  const mail = () => p.$eval('a[href^="mailto:"]', (a) => decodeURIComponent(a.href))
+  ok((await mail()).includes('unsere Rechnung RE-'), 'Mail zur Rechnung: „unsere Rechnung“')
+  await (await knopf('Zahlungserinnerung')).click()
+  await wait(200)
+  ok((await mail()).includes('Zahlungserinnerung zur Rechnung RE-') && (await mail()).includes('Bitte überweisen Sie'), 'Mail enthält die Erinnerung')
+  await go('#/app/auftraege/j1/dokument/d1r')
+  ok(!(await p.$$eval('button', (e) => e.some((x) => x.textContent.includes('Zahlungserinnerung')))), 'Nicht fällige Rechnung: kein Knopf')
   await ctx.close()
 }
 

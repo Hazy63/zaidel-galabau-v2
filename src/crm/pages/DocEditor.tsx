@@ -1,12 +1,12 @@
 import clsx from 'clsx'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Eye, Mail, Pencil, Plus, Printer, Receipt, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, BellRing, BookOpen, Eye, Mail, Pencil, Plus, Printer, Receipt, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Mark } from '../../Logo'
 import { CATALOG } from '../catalog'
 import { db, log, touchJob, uid, type Customer, type Doc, type DocStatus, type Job, type LineItem } from '../db'
-import { addDays, address, amount, dateLong, DOC_STATUS, dots, jobStatus, lineTotal, money, num, totals, UNITS } from '../format'
+import { addDays, address, amount, dateLong, DOC_STATUS, dots, jobStatus, lineTotal, money, num, today, totals, UNITS } from '../format'
 import { effectiveStatus } from '../hooks'
 import { isOffice, useMe } from '../session'
 import { Button, Chip, Field, Input, Modal, NumInput, Select, Textarea } from '../ui'
@@ -21,7 +21,7 @@ export default function DocEditor() {
   const job = useLiveQuery(() => db.jobs.get(id), [id])
   const customer = useLiveQuery(async () => (job ? db.customers.get(job.customerId) : undefined), [job?.customerId])
   const [draft, setDraft] = useState<Doc | null>(null)
-  const [mode, setMode] = useState<'edit' | 'view'>('view')
+  const [mode, setMode] = useState<'edit' | 'view' | 'erinnerung'>('view')
   const [catalog, setCatalog] = useState(false)
 
   useEffect(() => {
@@ -31,8 +31,12 @@ export default function DocEditor() {
     }
   }, [doc, draft, office])
 
+  const st = draft ? effectiveStatus(draft) : undefined
+  const canRemind = office && me.canSeePrices && st === 'ueberfaellig'
+  const remind = canRemind && mode === 'erinnerung'
+
   // Der Seitentitel ist beim Speichern als PDF der Dateiname
-  const fileTitle = draft && `${draft.kind === 'angebot' ? 'Angebot' : 'Rechnung'} ${draft.number} ${customer?.name ?? ''}`.trim()
+  const fileTitle = draft && `${remind ? 'Zahlungserinnerung' : draft.kind === 'angebot' ? 'Angebot' : 'Rechnung'} ${draft.number} ${customer?.name ?? ''}`.trim()
   useEffect(() => {
     if (!fileTitle) return
     const before = document.title
@@ -45,7 +49,6 @@ export default function DocEditor() {
   if (!draft || !job) return <div className="p-10 text-sm text-stone-500">Lädt …</div>
 
   const kindLabel = draft.kind === 'angebot' ? 'Angebot' : 'Rechnung'
-  const st = effectiveStatus(draft)
   // Gestellte Rechnungen bleiben, wie sie rausgegangen sind
   const locked = draft.kind === 'rechnung' && draft.status !== 'entwurf'
   const edit = office && !locked && mode === 'edit'
@@ -93,9 +96,12 @@ export default function DocEditor() {
     nav(`/app/auftraege/${job!.id}?tab=dokumente`)
   }
 
+  const letter = remind ? reminderText(draft, job, customer) : undefined
+  const mailText = letter ?? `Guten Tag ${customer?.name},\n\nanbei erhalten Sie ${draft.kind === 'angebot' ? 'unser Angebot' : 'unsere Rechnung'} ${draft.number} zum Bauvorhaben „${job.title}“.`
   const mailto = customer?.email
-    ? `mailto:${customer.email}?subject=${encodeURIComponent(`${kindLabel} ${draft.number} – Zaidel Garten- und Landschaftsbau`)}&body=${encodeURIComponent(`Guten Tag ${customer.name},\n\nanbei erhalten Sie unser ${kindLabel.toLowerCase()} ${draft.number} zum Bauvorhaben „${job.title}“.\n\nMit freundlichen Grüßen\nDimitri Zaidel`)}`
+    ? `mailto:${customer.email}?subject=${encodeURIComponent(`${remind ? 'Zahlungserinnerung zur Rechnung' : kindLabel} ${draft.number} – Zaidel Garten- und Landschaftsbau`)}&body=${encodeURIComponent(`${mailText}\n\nMit freundlichen Grüßen\nDimitri Zaidel`)}`
     : undefined
+  const logReminder = () => remind && log(me.id, `Zahlungserinnerung zu ${draft.number} erstellt`, job.id)
 
   return (
     <div className="min-h-dvh bg-stone-200/70 print:bg-white">
@@ -123,8 +129,9 @@ export default function DocEditor() {
               <button onClick={() => setMode('view')} className={clsx('flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium', mode === 'view' ? 'bg-white shadow-card' : 'text-stone-600')}><Eye size={14} /> Vorschau</button>
             </div>
           )}
-          {me.canSeePrices && <Button size="sm" icon={<Printer size={15} />} onClick={() => (setMode('view'), setTimeout(() => window.print(), 50))}>PDF / Drucken</Button>}
-          {office && mailto && <a href={mailto}><Button size="sm" icon={<Mail size={15} />}>E-Mail</Button></a>}
+          {canRemind && <Button size="sm" variant={remind ? 'secondary' : 'clay'} icon={remind ? <Eye size={15} /> : <BellRing size={15} />} onClick={() => setMode(remind ? 'view' : 'erinnerung')}>{remind ? 'Rechnung zeigen' : 'Zahlungserinnerung'}</Button>}
+          {me.canSeePrices && <Button size="sm" icon={<Printer size={15} />} onClick={() => (logReminder(), remind || setMode('view'), setTimeout(() => window.print(), 50))}>PDF / Drucken</Button>}
+          {office && mailto && <a href={mailto} onClick={logReminder}><Button size="sm" icon={<Mail size={15} />}>E-Mail</Button></a>}
           {office && draft.kind === 'angebot' && <Button size="sm" variant="clay" icon={<Receipt size={15} />} onClick={toInvoice}>In Rechnung umwandeln</Button>}
           {office && !locked && <Button size="sm" variant="danger" icon={<Trash2 size={15} />} onClick={remove} aria-label="Löschen" />}
         </div>
@@ -193,7 +200,7 @@ export default function DocEditor() {
         </div>
       ) : (
         <FitA4>
-          <Sheet doc={draft} job={job} customer={customer} showPrice={me.canSeePrices} />
+          <Sheet doc={draft} job={job} customer={customer} showPrice={me.canSeePrices} letter={letter} />
         </FitA4>
       )}
 
@@ -233,7 +240,16 @@ function Totals({ items, className }: { items?: LineItem[]; className?: string }
   )
 }
 
-function Sheet({ doc, job, customer, showPrice }: { doc: Doc; job: Job; customer?: Customer; showPrice: boolean }) {
+/** Freundliche erste Erinnerung, ohne Gebühren oder Zinsen */
+function reminderText(doc: Doc, job: Job, customer?: Customer) {
+  return `Guten Tag ${customer?.name ?? ''},
+
+sicher ist es im Alltag untergegangen: Unsere Rechnung ${doc.number} vom ${dateLong(doc.date)} zum Bauvorhaben „${job.title}“ über ${money(totals(doc.items).gross)} war am ${dateLong(doc.dueDate)} fällig. Bei uns ist noch keine Zahlung eingegangen.
+
+Bitte überweisen Sie den Betrag bis zum ${dateLong(addDays(today(), 7))}. Falls Sie schon bezahlt haben, ist dieses Schreiben hinfällig. Bei Fragen zur Rechnung rufen Sie uns gern an.`
+}
+
+function Sheet({ doc, job, customer, showPrice, letter }: { doc: Doc; job: Job; customer?: Customer; showPrice: boolean; letter?: string }) {
   const kind = doc.kind === 'angebot' ? 'Angebot' : 'Rechnung'
   return (
     <article className="print-sheet mx-auto flex min-h-[297mm] w-[210mm] flex-col bg-white px-[20mm] pt-[16mm] pb-[12mm] text-[10pt] leading-[1.45] text-stone-900 shadow-pop">
@@ -261,7 +277,7 @@ function Sheet({ doc, job, customer, showPrice }: { doc: Doc; job: Job; customer
         <table className="text-[9pt]">
           <tbody>
             <tr><td className="pr-4 text-stone-500">{kind}s-Nr.</td><td className="font-medium">{doc.number}</td></tr>
-            <tr><td className="pr-4 text-stone-500">Datum</td><td>{dateLong(doc.date)}</td></tr>
+            <tr><td className="pr-4 text-stone-500">Datum</td><td>{dateLong(letter ? today() : doc.date)}</td></tr>
             <tr><td className="pr-4 text-stone-500">Auftrag</td><td>{job.number}</td></tr>
             {doc.kind === 'rechnung' && job.startDate && <tr><td className="pr-4 text-stone-500">Ausführung</td><td>{[...new Set([job.startDate, job.endDate ?? job.startDate])].map(dateLong).join(' – ')}</td></tr>}
             {doc.kind === 'rechnung' && doc.dueDate && <tr><td className="pr-4 text-stone-500">Fällig</td><td>{dateLong(doc.dueDate)}</td></tr>}
@@ -269,11 +285,11 @@ function Sheet({ doc, job, customer, showPrice }: { doc: Doc; job: Job; customer
         </table>
       </div>
 
-      <h1 className="mt-[9mm] text-[14pt] font-semibold">{doc.title || kind}</h1>
+      <h1 className="mt-[9mm] text-[14pt] font-semibold">{letter ? 'Zahlungserinnerung' : doc.title || kind}</h1>
       <p className="mt-0.5 text-stone-600">Bauvorhaben: {dots(job.title, address(job))}</p>
-      {doc.intro && <p className="mt-4 whitespace-pre-line">{doc.intro}</p>}
+      {(letter ?? doc.intro) && <p className="mt-4 whitespace-pre-line">{letter ?? doc.intro}</p>}
 
-      <table className="mt-5 w-full border-collapse text-[9.5pt]">
+      {!letter && <table className="mt-5 w-full border-collapse text-[9.5pt]">
         <thead>
           <tr className="border-b-2 border-moss-800 text-left text-[8pt] tracking-wide text-stone-500 uppercase">
             <th className="w-[9mm] py-1.5 font-medium">Pos</th>
@@ -299,12 +315,12 @@ function Sheet({ doc, job, customer, showPrice }: { doc: Doc; job: Job; customer
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
 
-      {showPrice ? <Totals items={doc.items} className="mt-4 ml-auto w-[70mm] break-inside-avoid text-[10pt]" /> : <p className="mt-4 text-right text-[9pt] text-stone-400 italic">Preise ausgeblendet</p>}
+      {letter ? null : showPrice ? <Totals items={doc.items} className="mt-4 ml-auto w-[70mm] break-inside-avoid text-[10pt]" /> : <p className="mt-4 text-right text-[9pt] text-stone-400 italic">Preise ausgeblendet</p>}
 
       <div className="mt-8 flex grow break-inside-avoid flex-col">
-        {doc.outro && <p className="mb-6 whitespace-pre-line">{doc.outro}</p>}
+        {!letter && doc.outro && <p className="mb-6 whitespace-pre-line">{doc.outro}</p>}
         <p className="mb-6">Mit freundlichen Grüßen<br /><span className="font-display text-[13pt] text-moss-900">Dimitri Zaidel</span></p>
 
         <footer className="mt-auto grid grid-cols-3 gap-4 border-t border-stone-300 pt-3 text-[7.5pt] leading-snug text-stone-500">

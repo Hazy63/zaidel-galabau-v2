@@ -1,8 +1,9 @@
 // Prüft Website v2 (vier Seiten): Länge, Screenshots, Hero-Wechsel, Leistungen, Live-Element bis ins Auftragsbuch,
-// Abmahnfallen B2/B3. Aufruf: node tools/check-v2.mjs [baseUrl]
+// Abmahnfallen B2/B3. Aufruf: node tools/check-v2.mjs [baseUrl] [desk|mob], ohne Teil alles
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 const base = process.argv[2] ?? 'http://localhost:4174/'
+const teil = process.argv[3]
 const out = 'shots/v2'
 mkdirSync(out, { recursive: true })
 const chrome = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
@@ -13,7 +14,7 @@ const ok = (c, msg) => { console.log(c ? 'OK  ' : 'FAIL', msg); if (!c) fail++ }
 const PAGES = { start: '', arbeiten: '#/arbeiten', ablauf: '#/ablauf', kontakt: '#/kontakt' }
 
 // Abmahnfallen B2/B3: frischer Besuch, nur laden und scrollen. Keine fremden Server, kein Speicher.
-{
+if (teil !== 'mob') {
   const ctx = await browser.createBrowserContext()
   const p = await ctx.newPage()
   const foreign = new Set()
@@ -29,7 +30,7 @@ const PAGES = { start: '', arbeiten: '#/arbeiten', ablauf: '#/ablauf', kontakt: 
   await ctx.close()
 }
 
-for (const [name, vp] of [['desk', { width: 1440, height: 900 }], ['mob', { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
+for (const [name, vp] of [['desk', { width: 1440, height: 900 }], ['mob', { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]].filter(([n]) => !teil || n === teil)) {
   const p = await browser.newPage()
   await p.setViewport(vp)
   const errs = []

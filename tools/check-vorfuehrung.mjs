@@ -1,8 +1,10 @@
 // Die Vorführung aus der Projektnotiz, samt falscher Bedienung, Funkloch und Wochenende.
-// Aufruf (vorher `npx vite preview`): node tools/check-vorfuehrung.mjs [baseUrl]
+// Aufruf (vorher `npx vite preview`): node tools/check-vorfuehrung.mjs [baseUrl] [Abschnitte, z. B. 1,2], ohne Abschnitte alles
 import puppeteer from 'puppeteer-core'
 
 const base = process.argv[2] ?? 'http://localhost:4173/'
+const teile = process.argv[3]?.split(',')
+const dran = (n) => !teile || teile.includes(String(n))
 const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--lang=de-DE'] })
 const errs = []
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -45,7 +47,7 @@ async function start(vp = HANDY, tag, ctx) {
       await p.type('form textarea', 'Terrasse ca. 25 m²')
       await p.click('form input[type=checkbox]')
       await s.klick('form button', 'Anfrage senden')
-      await wait(900)
+      await p.waitForFunction(() => document.body.innerText.includes('Danke, Max'), { timeout: 10000 }).catch(() => {})
     },
     anmelden: async (name, pin) => {
       await s.klick('button', name)
@@ -57,7 +59,7 @@ async function start(vp = HANDY, tag, ctx) {
 }
 
 // 1) Schritt 2 bis 5: Anfrage nur mit Pflichtfeldern, Angebot, abmelden, als Paul weiter
-{
+if (dran(1)) {
   const s = await start()
   await s.p.goto(base + '#/kontakt', { waitUntil: 'networkidle0' })
   const verdeckt = await s.p.evaluate(async () => {
@@ -105,7 +107,7 @@ async function start(vp = HANDY, tag, ctx) {
 }
 
 // 2) Zweimal tippen
-{
+if (dran(2)) {
   const s = await start()
   await s.als('u-paul', '#/app/auftraege/j1?tab=notizen')
   await s.p.type('textarea', 'Doppelt getippt')
@@ -123,7 +125,7 @@ async function start(vp = HANDY, tag, ctx) {
 }
 
 // 3) Funkloch, nachdem die Seite einmal offen war
-{
+if (dran(3)) {
   const s = await start()
   await s.p.goto(base, { waitUntil: 'networkidle0' })
   await s.p.setOfflineMode(true)
@@ -143,7 +145,7 @@ async function start(vp = HANDY, tag, ctx) {
 }
 
 // 4) Jeder Tag taugt für die Vorführung, niemand steht auf zwei Baustellen
-for (const tag of ['2027-01-04', '2027-01-06', '2027-01-08', '2027-01-09', '2027-01-10', '2027-01-14']) {
+for (const tag of !dran(4) ? [] : ['2027-01-04', '2027-01-06', '2027-01-08', '2027-01-09', '2027-01-10', '2027-01-14']) {
   const s = await start(PC, `${tag}T10:00:00`)
   await s.als('u-paul')
   const heute = !(await s.text()).includes('Heute keine Einsätze')
@@ -167,7 +169,7 @@ for (const tag of ['2027-01-04', '2027-01-06', '2027-01-08', '2027-01-09', '2027
 }
 
 // 5) Beispiele vom 5.1., Vorführung am 14.1. auf demselben Gerät
-{
+if (dran(5)) {
   let s = await start(HANDY, '2027-01-05T10:00:00')
   await s.p.goto(base + '#/app', { waitUntil: 'networkidle0' })
   ok(!(await s.text()).includes('auf heute setzen'), 'Frische Beispiele: kein Hinweis')
@@ -177,7 +179,8 @@ for (const tag of ['2027-01-04', '2027-01-06', '2027-01-08', '2027-01-09', '2027
   await wait(300)
   const da = (await s.text()).includes('05.01.2027')
   if (da) await s.klick('button', 'auf heute setzen')
-  await wait(900)
+  await s.p.waitForFunction(() => document.body.innerText.includes('Wer bist du?') && !document.body.innerText.includes('auf heute setzen'), { timeout: 10000 }).catch(() => {})
+  await wait(300)
   await s.p.evaluate(() => localStorage.setItem('zaidel-session', 'u-paul'))
   await s.go('#/app')
   ok(da && !(await s.text()).includes('Heute keine Einsätze'), 'Alte Beispiele: Anmeldung weist darauf hin, ein Tipp setzt sie auf heute')
@@ -185,7 +188,7 @@ for (const tag of ['2027-01-04', '2027-01-06', '2027-01-08', '2027-01-09', '2027
 }
 
 // 6) Laptop: Reiter und Einsatzplan, Wortlaut
-{
+if (dran(6)) {
   const s = await start(PC)
   await s.als('u-buero', '#/app/auftraege/j1')
   const reiter = await s.p.evaluate(async () => {
