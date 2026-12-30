@@ -1,11 +1,25 @@
 import clsx from 'clsx'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, ChevronLeft, ChevronRight, ImagePlus, ImageIcon, Star, Trash2, X } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, Globe, ImagePlus, ImageIcon, Star, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { CATS, type Cat } from '../../site/content'
 import { db, log, touchJob, uid, type Job, type Photo, type PhotoPhase } from '../db'
 import { img, PHASES, relTime } from '../format'
 import { isOffice, useMe, useUserMap } from '../session'
-import { Avatar, Button, Card, Empty, PhotoImg, Segmented, shrinkImage, useObjectUrl } from '../ui'
+import { Avatar, Button, Card, Empty, Field, Input, Modal, PhotoImg, Segmented, Select, shrinkImage, useObjectUrl } from '../ui'
+
+/** Vorschlag für den Bereich auf der Website aus den Leistungen des Auftrags */
+const CAT_BY_SERVICE: [RegExp, Cat][] = [
+  [/pflaster|entwässerung/i, 'pflaster'],
+  [/naturstein|mauer/i, 'naturstein'],
+  [/treppe/i, 'treppen'],
+  [/terrasse/i, 'terrassen'],
+  [/zaun|carport/i, 'zaun'],
+]
+const guessCat = (job: Job): Cat => {
+  for (const s of job.services) for (const [re, cat] of CAT_BY_SERVICE) if (re.test(s)) return cat
+  return 'garten'
+}
 
 export default function JobPhotos({ job }: { job: Job }) {
   const me = useMe()
@@ -89,7 +103,10 @@ export default function JobPhotos({ job }: { job: Job }) {
               <span className="absolute top-2 left-2 rounded-md bg-black/45 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide text-white uppercase backdrop-blur">
                 {PHASES.find((x) => x.id === p.phase)?.label}
               </span>
-              {job.cover && p.src === job.cover && <Star size={16} className="absolute top-2 right-2 fill-amber-300 text-amber-300" />}
+              <span className="absolute top-2 right-2 flex gap-1.5">
+                {p.site && <Globe size={16} className="text-white drop-shadow" role="img" aria-label="Auf der Website" />}
+                {job.cover && p.src === job.cover && <Star size={16} className="fill-amber-300 text-amber-300" />}
+              </span>
             </button>
           ))}
         </div>
@@ -116,11 +133,13 @@ function Lightbox({ photo, index, total, onClose, onNav, job, canDelete }: { pho
   const blobUrl = useObjectUrl(photo.blob)
   const src = photo.blob ? blobUrl : photo.src ? img(photo.src) : undefined
   const [caption, setCaption] = useState(photo.caption ?? '')
+  const [publish, setPublish] = useState(false)
 
   useEffect(() => {
     setCaption(photo.caption ?? '')
   }, [photo.id, photo.caption])
   useEffect(() => {
+    if (publish) return // Tasten gehören dann dem Fenster darüber
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return
       if (e.key === 'Escape') onClose()
@@ -133,7 +152,7 @@ function Lightbox({ photo, index, total, onClose, onNav, job, canDelete }: { pho
       window.removeEventListener('keydown', k)
       document.body.style.overflow = ''
     }
-  }, [onClose, onNav])
+  }, [onClose, onNav, publish])
 
   async function remove() {
     if (!confirm('Foto wirklich löschen?')) return
@@ -175,11 +194,60 @@ function Lightbox({ photo, index, total, onClose, onNav, job, canDelete }: { pho
               <Star size={17} className={job.cover === photo.src ? 'fill-amber-300' : ''} />
             </button>
           )}
+          {isOffice(me) && (
+            <button onClick={() => setPublish(true)} title="Auf die Website" aria-label="Auf die Website" aria-pressed={!!photo.site} className={clsx('grid size-10 shrink-0 place-items-center rounded-lg', photo.site ? 'bg-white text-moss-800' : 'bg-white/10 text-white hover:bg-white/20')}>
+              <Globe size={17} />
+            </button>
+          )}
           {canDelete && (
             <button onClick={remove} title="Löschen" className="grid size-10 place-items-center rounded-lg bg-white/10 text-white hover:bg-rose-600"><Trash2 size={17} /></button>
           )}
         </div>
       </div>
+      {publish && <PublishModal photo={photo} job={job} onClose={() => setPublish(false)} />}
     </div>
+  )
+}
+
+function PublishModal({ photo, job, onClose }: { photo: Photo; job: Job; onClose: () => void }) {
+  const me = useMe()
+  const [title, setTitle] = useState(photo.site?.title ?? '') // nie aus der Beschreibung: die ist intern
+  const [cat, setCat] = useState<Cat>(photo.site?.cat ?? guessCat(job))
+  const [agreed, setAgreed] = useState(!!photo.site)
+
+  async function save(site: Photo['site']) {
+    await db.photos.update(photo.id, { site })
+    await log(me.id, site ? `Foto auf der Website: ${site.title}` : 'Foto von der Website genommen', job.id)
+    onClose()
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Foto auf der Website"
+      footer={
+        <>
+          {photo.site && <Button variant="danger" onClick={() => save(undefined)}>Herunternehmen</Button>}
+          <Button variant="primary" disabled={!title.trim() || !agreed} onClick={() => save({ title: title.trim(), cat })}>{photo.site ? 'Speichern' : 'Auf die Website'}</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Titel, für alle sichtbar" hint="Ohne Namen und Adresse des Kunden.">
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="z. B. Hofeinfahrt mit Granitstufen" maxLength={60} />
+        </Field>
+        <Field label="Bereich">
+          <Select value={cat} onChange={(e) => setCat(e.target.value as Cat)}>
+            {CATS.filter((c) => c.id !== 'alle').map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </Select>
+        </Field>
+        <label className="flex min-h-11 items-center gap-3 text-sm text-stone-800">
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="size-5 shrink-0 accent-moss-800" />
+          Der Kunde ist einverstanden, dass sein Grundstück gezeigt wird.
+        </label>
+        {photo.site && <a href="#/arbeiten" className="inline-block text-sm font-medium text-moss-700 underline">Auf der Website ansehen</a>}
+      </div>
+    </Modal>
   )
 }

@@ -206,5 +206,50 @@ if (dran(6)) {
   await s.ctx.close()
 }
 
+// 7) Baustellenfoto auf die Website und wieder herunter
+if (dran(7)) {
+  const s = await start()
+  const bilder = async () => {
+    await s.go('#/arbeiten')
+    await s.p.waitForSelector('ul li img')
+    await wait(500)
+    return s.p.$$eval('ul li button.frame img', (e) => e.map((i) => ({ titel: i.alt, da: i.complete && i.naturalWidth > 0, blob: i.src.startsWith('blob:') })))
+  }
+  const oeffnen = async () => {
+    await s.go('#/app/auftraege/j1?tab=fotos')
+    await s.p.evaluate(() => [...document.querySelectorAll('.grid > button')].at(-1).click())
+    await wait(300)
+  }
+  const vorher = await bilder()
+  await s.als('u-buero', '#/app/auftraege/j1?tab=fotos')
+  const fotos = await s.p.$$eval('.grid > button', (e) => e.length)
+  await (await s.p.$('input[type=file][multiple]')).uploadFile('public/img/pflasterweg-geschwungen.webp')
+  await s.p.waitForFunction((n) => document.querySelectorAll('.grid > button').length > n, { timeout: 10000 }, fotos).catch(() => {})
+  await oeffnen()
+  await s.p.type('input[placeholder^="Beschreibung"]', 'Bei Familie Müller, Rinne fehlt noch')
+  await s.klick('button[aria-pressed]', 'Auf die Website')
+  const zu = () => s.p.evaluate(() => [...document.querySelectorAll('[role=dialog] button')].at(-1).disabled)
+  ok(await zu(), 'Foto geht ohne Einverständnis des Kunden nicht auf die Website')
+  await s.p.type('[role=dialog] input[maxlength]', 'Einfahrt mit neuer Rinne')
+  await s.p.click('[role=dialog] input[type=checkbox]')
+  if (process.env.BILD) await s.p.screenshot({ path: `${process.env.BILD}-freigeben.png` })
+  await s.klick('[role=dialog] button', 'Auf die Website')
+  const mit = await bilder()
+  if (process.env.BILD) await s.p.screenshot({ path: `${process.env.BILD}-website.png` })
+  ok(mit.length === vorher.length + 1 && mit[0].titel === 'Einfahrt mit neuer Rinne' && mit[0].da && mit[0].blob, `Freigegebenes Foto steht vorne auf der Website (${vorher.length} → ${mit.length}, „${mit[0].titel}“)`)
+  ok(!(await s.p.content()).includes('Müller'), 'Die interne Beschreibung steht nicht auf der Website')
+  await s.klick('[role=tab]', 'Pflaster')
+  await s.klick('button.frame', '')
+  ok(await s.p.$eval('.lb-img', (i) => i.decode().then(() => i.src.startsWith('blob:') && i.naturalWidth > 0)), 'Groß ansehen klappt, Bereich stimmt')
+  await oeffnen()
+  await s.klick('button[aria-pressed=true]', 'Auf die Website')
+  await s.klick('[role=dialog] button', 'Herunternehmen')
+  ok((await bilder()).length === vorher.length, 'Heruntergenommenes Foto ist von der Website weg')
+  await s.als('u-paul', '#/app/auftraege/j1?tab=fotos')
+  await oeffnen()
+  ok((await s.p.$('input[placeholder^="Beschreibung"]')) && !(await s.p.$('button[aria-pressed]')), 'Mitarbeiter können nichts auf die Website stellen')
+  await s.ctx.close()
+}
+
 await b.close()
 ok(errs.length === 0, `keine JS-Fehler ${errs.join(' | ')}`)

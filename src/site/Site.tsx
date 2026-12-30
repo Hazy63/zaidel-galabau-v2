@@ -6,7 +6,7 @@ import { Mark } from '../Logo'
 import { img } from '../crm/format'
 import ContactForm, { type Prefill } from './ContactForm'
 import { useDialog } from './hooks'
-import { AREA, CATS, CONTACT, PROJECTS } from './content'
+import { AREA, CATS, CONTACT, PROJECTS, type Cat } from './content'
 import { GROUPS, HERO_FRAMES, PLANS, STEPS, fmt } from './content-v2'
 import './v2.css'
 
@@ -337,10 +337,50 @@ function CallBand() {
 
 /* ---------- Arbeiten: kleine Rahmen, Filter als Text ---------- */
 
+type Pic = { key: string; title: string; cat: Cat; pos?: string; small: string; big: string }
+
+const FIXED: Pic[] = PROJECTS.map((p) => ({ ...p, key: p.img, small: img(p.img, true), big: img(p.img) }))
+
+/** Fotos, die das Büro im Auftragsbuch für die Website freigegeben hat, neueste zuerst */
+function useSitePhotos() {
+  const [pics, setPics] = useState<Pic[]>([])
+  useEffect(() => {
+    let gone = false
+    const urls: string[] = []
+    // Nur lesen, wenn es das Auftragsbuch hier schon gibt: bei Besuchern wird nichts gespeichert
+    indexedDB
+      .databases()
+      .then(async (dbs) => {
+        if (!dbs.some((x) => x.name === 'zaidel-auftragsbuch')) return []
+        const { db } = await import('../crm/db')
+        return db.photos.orderBy('createdAt').reverse().filter((p) => !!p.site).toArray()
+      })
+      .then((photos) => {
+        if (gone) return
+        setPics(
+          photos.map((p) => {
+            if (!p.blob) return { ...p.site!, key: p.id, small: img(p.src!, true), big: img(p.src!) }
+            const url = URL.createObjectURL(p.blob)
+            urls.push(url)
+            return { ...p.site!, key: p.id, small: url, big: url }
+          }),
+        )
+      })
+      .catch(() => {}) // ohne Browser-Speicher bleiben die festen Fotos
+    return () => {
+      gone = true
+      urls.forEach((u) => URL.revokeObjectURL(u))
+    }
+  }, [])
+  return pics
+}
+
 function Gallery() {
+  const fresh = useSitePhotos()
   const [cat, setCat] = useState<string>('alle')
   const [open, setOpen] = useState<number | null>(null)
-  const list = PROJECTS.filter((p) => cat === 'alle' || p.cat === cat)
+  const all = [...fresh, ...FIXED.filter((p) => !fresh.some((f) => f.big === p.big))]
+  const list = all.filter((p) => cat === 'alle' || p.cat === cat)
   return (
     <section aria-label="Fotos" className="wrap py-[clamp(4rem,7vw,6rem)]">
       <div role="tablist" aria-label="Filter" className="flex flex-wrap gap-x-6 gap-y-1">
@@ -352,9 +392,9 @@ function Gallery() {
       </div>
       <ul key={cat} data-rise className="mt-10 grid grid-cols-3 gap-2 sm:grid-cols-5 md:gap-[1.2vw] lg:grid-cols-7">
         {list.map((p, k) => (
-          <li key={p.img} style={d(k % 7)}>
+          <li key={p.key} style={d(k % 7)}>
             <button onClick={() => setOpen(k)} className="frame block aspect-[2/3] w-full overflow-hidden" aria-label={`${p.title} groß ansehen`}>
-              <img src={img(p.img, true)} alt={p.title} width={480} height={720} loading="lazy" className="photo size-full object-cover" style={p.pos ? { objectPosition: p.pos } : undefined} />
+              <img src={p.small} alt={p.title} width={480} height={720} loading="lazy" className="photo size-full object-cover" style={p.pos ? { objectPosition: p.pos } : undefined} />
             </button>
           </li>
         ))}
@@ -367,7 +407,7 @@ function Gallery() {
 
 const catLabel = (c: string) => CATS.find((x) => x.id === c)?.label ?? ''
 
-function Lightbox({ list, index, onChange, onClose }: { list: typeof PROJECTS; index: number; onChange: (i: number) => void; onClose: () => void }) {
+function Lightbox({ list, index, onChange, onClose }: { list: Pic[]; index: number; onChange: (i: number) => void; onClose: () => void }) {
   const n = list.length
   const prev = useCallback(() => onChange((index - 1 + n) % n), [index, n, onChange])
   const next = useCallback(() => onChange((index + 1) % n), [index, n, onChange])
@@ -391,7 +431,7 @@ function Lightbox({ list, index, onChange, onClose }: { list: typeof PROJECTS; i
   }, [])
 
   useEffect(() => {
-    for (const s of [1, -1]) new Image().src = img(list[(index + s + n) % n].img)
+    for (const s of [1, -1]) new Image().src = list[(index + s + n) % n].big
   }, [index, n, list])
 
   const p = list[index]
@@ -412,7 +452,7 @@ function Lightbox({ list, index, onChange, onClose }: { list: typeof PROJECTS; i
           setTouchX(null)
         }}
       >
-        <img key={p.img} src={img(p.img)} alt={p.title} className="photo lb-img max-h-full max-w-full object-contain" />
+        <img key={p.key} src={p.big} alt={p.title} className="photo lb-img max-h-full max-w-full object-contain" />
         <button onClick={prev} className="press absolute left-3 hidden size-12 place-items-center bg-white/10 hover:bg-white/20 md:grid" aria-label="Vorheriges Foto"><ChevronLeft size={24} strokeWidth={1.5} /></button>
         <button onClick={next} className="press absolute right-3 hidden size-12 place-items-center bg-white/10 hover:bg-white/20 md:grid" aria-label="Nächstes Foto"><ChevronRight size={24} strokeWidth={1.5} /></button>
       </div>

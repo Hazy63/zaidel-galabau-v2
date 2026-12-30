@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { Cat } from '../site/content'
 
 export type Role = 'inhaber' | 'buero' | 'mitarbeiter'
 
@@ -61,6 +62,8 @@ export interface Photo {
   caption?: string
   src?: string
   blob?: Blob
+  /** steht auf der Website, mit eigenem Titel: die Beschreibung ist intern */
+  site?: { title: string; cat: Cat }
   userId: string
   createdAt: number
 }
