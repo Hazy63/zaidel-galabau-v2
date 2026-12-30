@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { db, log, touchJob, uid, type Job, type JobStatus } from '../db'
 import { addDays, address, dateLong, JOB_STATUS, jobStatus, mapsUrl, money0, relTime, SERVICES, today, weekday } from '../format'
+import { useOnline } from '../hooks'
 import { isOffice, useMe, useUserMap, useUsers } from '../session'
 import { Avatar, AvatarStack, Button, Card, Chip, Field, Input, Modal, NumInput, PhotoImg, SectionTitle, Textarea } from '../ui'
 import JobPhotos from './JobPhotos'
@@ -144,6 +145,7 @@ export default function JobDetail() {
 }
 
 function Overview({ job }: { job: Job }) {
+  const online = useOnline()
   const me = useMe()
   const office = isOffice(me)
   const users = useUserMap()
@@ -337,7 +339,7 @@ function Overview({ job }: { job: Job }) {
             <MapPin size={16} className="mt-0.5 shrink-0 text-stone-400" />
             <div>{address(job) || 'Noch keine Adresse'}</div>
           </div>
-          {address(job) && navigator.onLine && <a href={mapsUrl(job)} target="_blank" rel="noreferrer" className="mt-3 block overflow-hidden rounded-lg ring-1 ring-stone-200">
+          {address(job) && online && <a href={mapsUrl(job)} target="_blank" rel="noreferrer" className="mt-3 block overflow-hidden rounded-lg ring-1 ring-stone-200">
             <iframe
               title="Karte"
               className="pointer-events-none h-40 w-full grayscale-[30%]"

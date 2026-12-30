@@ -1,5 +1,7 @@
 // Die Vorführung aus der Projektnotiz, samt falscher Bedienung, Funkloch und Wochenende.
 // Aufruf (vorher `npx vite preview`): node tools/check-vorfuehrung.mjs [baseUrl] [Abschnitte, z. B. 1,2], ohne Abschnitte alles
+import http from 'node:http'
+import { Readable } from 'node:stream'
 import puppeteer from 'puppeteer-core'
 
 const base = process.argv[2] ?? 'http://localhost:4173/'
@@ -249,6 +251,59 @@ if (dran(7)) {
   await oeffnen()
   ok((await s.p.$('input[placeholder^="Beschreibung"]')) && !(await s.p.$('button[aria-pressed]')), 'Mitarbeiter können nichts auf die Website stellen')
   await s.ctx.close()
+}
+
+// 8) Baustelle ohne Empfang: Auftragsbuch frisch starten, arbeiten, wieder starten
+if (dran(8)) {
+  // eigener Zwischenserver, weil setOfflineMode den Service Worker nicht vom Netz trennt
+  let netz = 'an'
+  const z = http.createServer(async (q, r) => {
+    if (netz === 'aus') return q.socket.destroy()
+    if (netz === 'haengt') return
+    const a = await fetch(new URL(q.url.slice(1), base))
+    r.writeHead(a.status, { 'content-type': a.headers.get('content-type') ?? '' })
+    Readable.fromWeb(a.body).pipe(r)
+  })
+  await new Promise((r) => z.listen(0, '127.0.0.1', r))
+  const url = `http://127.0.0.1:${z.address().port}/`
+  const s = await start()
+  const speicher = () => s.p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length + (await caches.keys()).length)
+  await s.p.goto(url, { waitUntil: 'networkidle0' })
+  ok((await speicher()) === 0, 'Besucher der Website: nichts wird auf dem Gerät abgelegt')
+  await s.p.goto(url + '#/app', { waitUntil: 'networkidle0' })
+  await s.p.evaluate(() => { localStorage.setItem('zaidel-session', 'u-paul'); return Promise.race([navigator.serviceWorker.ready.then(() => 0), new Promise((r) => setTimeout(r, 5000))]) })
+  await s.p.goto('about:blank')
+  netz = 'aus'
+  await s.p.setOfflineMode(true)
+  const auf = (hash) => s.p.goto('about:blank').then(() => s.p.goto(url + hash)).then(() => wait(1200)).catch((e) => console.log('   ' + e.message))
+  await auf('#/app')
+  ok((await s.text()).includes('Kein Netz. Du kannst normal weiterarbeiten'), 'Ohne Empfang frisch geöffnet: Auftragsbuch startet und sagt es')
+  if (process.env.BILD) await s.p.screenshot({ path: `${process.env.BILD}-start.png` })
+  await auf('#/app/auftraege/j1?tab=fotos')
+  const heil = () => s.p.$$eval('.grid > button img', (e) => [e.length, e.filter((i) => i.complete && i.naturalWidth > 0).length])
+  const [n, da] = await heil()
+  ok(n > 0 && n === da, `Fotos des Auftrags sind da (${da} von ${n})`)
+  const feld = await s.p.$('input[type=file][multiple]')
+  await feld?.uploadFile('public/img/pflasterweg-geschwungen.webp')
+  await s.p.waitForFunction((n) => document.querySelectorAll('.grid > button').length > n, { timeout: 10000 }, n).catch(() => {})
+  await auf('#/app/auftraege/j1?tab=fotos')
+  const nach = await heil()
+  ok(nach[0] === n + 1 && nach[1] === n + 1, `Neues Foto ohne Empfang übersteht den Neustart (${nach})`)
+  await s.p.evaluate(() => [...document.querySelectorAll('.grid > button')].at(0)?.click())
+  await wait(800)
+  ok(await s.p.$$eval('.fixed img[src$=".webp"]:not([src$="-sm.webp"])', (e) => e.length > 0 && e.every((i) => i.complete && i.naturalWidth > 0)), 'Foto lässt sich ohne Empfang groß ansehen')
+  if (process.env.BILD) await s.p.screenshot({ path: `${process.env.BILD}-foto.png` })
+  await s.p.setOfflineMode(false)
+  netz = 'haengt'
+  const t = Date.now()
+  await auf('#/app')
+  ok((await s.text()).includes('Paul') && Date.now() - t < 9000, `Empfang hängt: startet trotzdem (${Date.now() - t} ms)`)
+  netz = 'an'
+  await auf('#/app')
+  ok(!(await s.text()).includes('Kein Netz'), 'Wieder Empfang: Hinweis ist weg')
+  await s.ctx.close()
+  z.closeAllConnections()
+  z.close()
 }
 
 await b.close()

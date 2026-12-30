@@ -15,6 +15,10 @@ import { useEffect } from 'react'
 function Gate() {
   const { me, ready } = useSession()
   useEffect(() => {
+    // Nur im Auftragsbuch: bei Besuchern der Website wird nichts gespeichert
+    if (import.meta.env.PROD) navigator.serviceWorker?.register('./sw.js').catch(() => {}) // privates Fenster: läuft dann nur mit Netz
+  }, [])
+  useEffect(() => {
     document.title = 'Auftragsbuch · Zaidel'
     return () => {
       document.title = 'Zaidel Garten- und Landschaftsbau · Kleinheubach'

@@ -7,7 +7,8 @@ Vorführversion für Zaidel GaLaBau, Kleinheubach.
 - Kontaktformular der Website legt direkt eine Anfrage im Auftragsbuch an.
 
 Demo-Logins: Inhaber/Büro PIN `1234`, Mitarbeiter `1111` / `2222` / `3333`.
-Daten liegen in der Demo nur im Browser (IndexedDB). Produktiv: Backend mit Login, DB und Dateispeicher in der EU.
+Daten liegen in der Demo nur im Browser (IndexedDB). Wer das Auftragsbuch einmal offen hatte, kann es danach auch ohne Empfang starten (`sw.js`, entsteht beim Bau in `vite.config.ts`).
+Produktiv: Backend mit Login, DB und Dateispeicher in der EU.
 
 ## Entwicklung
 

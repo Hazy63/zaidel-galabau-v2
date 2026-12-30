@@ -1,11 +1,12 @@
 import clsx from 'clsx'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CalendarDays, ClipboardList, ExternalLink, Home, LogOut, Users, Contact } from 'lucide-react'
+import { CalendarDays, ClipboardList, CloudOff, ExternalLink, Home, LogOut, Users, Contact } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 import { Mark } from '../Logo'
 import { db } from './db'
 import { ROLE_LABEL } from './format'
+import { useOnline } from './hooks'
 import { isOffice, useMe, useSession } from './session'
 import { Avatar } from './ui'
 
@@ -13,6 +14,7 @@ export default function Layout() {
   const me = useMe()
   const { logout } = useSession()
   const loc = useLocation()
+  const online = useOnline()
   const newCount = useLiveQuery(() => db.jobs.where('status').equals('anfrage').count(), []) ?? 0
 
   useEffect(() => {
@@ -88,6 +90,13 @@ export default function Layout() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pt-5 pb-28 sm:px-6 lg:px-10 lg:pt-8 lg:pb-12">
+        <div role="status">
+          {!online && (
+            <p className="mb-4 flex items-center gap-2.5 rounded-lg bg-stone-200/70 px-3.5 py-2.5 text-[13.5px] text-stone-700">
+              <CloudOff size={17} className="shrink-0" /> Kein Netz. Du kannst normal weiterarbeiten, alles bleibt auf diesem Gerät gespeichert.
+            </p>
+          )}
+        </div>
         <Outlet />
       </main>
 
